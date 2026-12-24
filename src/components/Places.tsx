@@ -27,7 +27,7 @@ export function Places() {
     <div ref={root}>
       {places.map((p) => (
         <section key={p.id} id={p.id} aria-labelledby={`${p.id}-t`} className="wrap flex items-end pb-[calc(12svh+var(--dock)+18px)] min-[821px]:items-center min-[821px]:pb-0" style={{ minHeight: "125svh" }}>
-          <div data-float className={`card max-w-[410px] ${p.side === "right" ? "ml-auto" : ""}`}><h2 id={`${p.id}-t`} className="text-[clamp(1.9rem,3vw,2.7rem)]">{p.title}</h2><p className="mt-4">{p.text}</p><ul className="mt-5 grid gap-1.5 border-t border-ink/20 pt-4 font-semibold">{p.facts.map((t) => <li key={t}>{t}</li>)}</ul>{p.id === "lighthouse" && <Link href="/rooms/lamp" className="btn btn-yel mt-6">See the Lamp Room</Link>}</div>
+          <div data-float className={`card max-w-[410px] ${p.side === "right" ? "ml-auto" : ""}`}><h2 id={`${p.id}-t`} className="text-[clamp(1.9rem,3vw,2.7rem)]">{p.title}</h2><p className="mt-4">{p.text}</p><ul className="mt-5 grid gap-1.5 max-[820px]:hidden border-t border-ink/20 pt-4 font-semibold">{p.facts.map((t) => <li key={t}>{t}</li>)}</ul>{p.id === "lighthouse" && <Link href="/rooms/lamp" className="btn btn-yel mt-6">See the Lamp Room</Link>}</div>
         </section>
       ))}
     </div>

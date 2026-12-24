@@ -9,7 +9,7 @@ const parts = [["One number moves the sea", "Every page shares one tide. The wat
 export default function About() {
   return (
     <>
-      <Scene view="light" hour={600} />
+      <Scene view="hero" hour={870} />
       <section className="screen wrap flex flex-col justify-between gap-8 pb-[5svh] pt-[calc(var(--head)+1.500vw)] !max-w-none text-white"><h1 className="max-w-[8em] text-[clamp(2.1rem,4.6vw,4.6rem)] [text-shadow:0_2px_40px_#04222c,0_0_10px_#04222c99]"><Rise text="Take the island apart" /></h1><div className="text-ink"><XRay /></div></section>
       <Panel>
         <section className="wrap grid gap-10 py-[clamp(56px,8vw,110px)] min-[860px]:grid-cols-2"><h2 className="title max-w-[10em]">A hotel that doesn&rsquo;t exist, for a studio that does</h2><div className="lead"><p>Wrackney is a concept project. The hotel, the island, the tide times and the prices are all invented. Nothing here can be booked.</p><p className="mt-4">It was designed and built by <a className="link" href="https://oderindestephen.com/">Oderinde Stephen</a>. If you want a website people remember, get in touch.</p></div></section>

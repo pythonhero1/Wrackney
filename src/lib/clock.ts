@@ -23,7 +23,7 @@ const set = (s: Partial<Clock>) => { state = { ...state, ...s }; subs.forEach((f
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function frame(t: number) {
-  const dt = Math.min(0.05, (t - last) / 1000);
+  const dt = Math.min(0.4, (t - last) / 1000);
   last = t;
   if (state.playing) now.minute = (now.minute + dt * 14) % DAY;
   else if (story !== null) {

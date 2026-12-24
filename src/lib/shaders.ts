@@ -86,7 +86,7 @@ void main(){
    vec3 clear=b*exp(-dep*vec3(1.75,.42,.50));
    vec3 deep=mix(vec3(.13,.55,.56),vec3(.015,.24,.32),smoothstep(.2,3.4,dep));deep*=mix(vec3(.10,.15,.24),mix(vec3(1),vec3(.98,.84,.80),gold),day);
    vec3 w=mix(clear,deep,1.-exp(-dep*.95));
-   vec3 nn=normalize(vec3(-n*.34,1.)),r=reflect(d,nn);r.z=abs(r.z);float fr=.03+.72*pow(1.-max(0.,dot(-d,nn)),4.);
+   vec3 nn=normalize(vec3(-n*.25,1.)),r=reflect(d,nn);r.z=abs(r.z)*.8+.02;float fr=.03+.72*pow(1.-max(0.,dot(-d,nn)),4.);
    w=mix(w,sky(r),fr);
    vec3 sun=normalize(vec3(-.42,.62,.66)),low=normalize(vec3(-.72,.62,.16)),moon=normalize(vec3(-.42,.80,.40));
    w+=vec3(1.,.95,.82)*pow(max(0.,dot(r,sun)),150.)*.34*(1.-cloud)*day*(1.-gold)+vec3(1.,.66,.36)*pow(max(0.,dot(r,low)),60.)*.6*gold*day+vec3(.62,.72,.85)*pow(max(0.,dot(r,moon)),110.)*.5*open;

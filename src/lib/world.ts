@@ -37,7 +37,7 @@ export class World {
   private pose = poseOf("hero"); private mesh = "hero";
   private flight: { from: Pose; mesh: string; to: ViewId; k: number; secs: number } | null = null;
   private at: ViewId | null = null; private railAt = 0;
-  private time = 20; private level = 0; private quality = 1; private raf = 0; private last = 0; private slow = 0; private count = 0;
+  private time = 20; private level = 0; private quality = 1; private raf = 0; private last = 0; private slow = 0; private stuck = 0; private rest = 0; private count = 0;
   private px = 0; private py = 0; private gx = 0; private gy = 0;
   private still = matchMedia("(prefers-reduced-motion: reduce)");
   private dir: string; private keep: number; private dead = false; private off = new AbortController();
@@ -135,7 +135,7 @@ export class World {
   private frame = (t: number) => {
     this.raf = 0;
     if (this.dead || document.hidden) return;
-    const gap = t - this.last, dt = Math.min(0.05, gap / 1000), calm = this.still.matches;
+    const gap = t - this.last, dt = Math.min(this.rest ? 0.4 : 0.05, gap / 1000), calm = this.still.matches;
     this.last = t;
     if (!scene.covered) {
       if (!calm) this.time += dt;
@@ -144,10 +144,13 @@ export class World {
       this.move(dt, calm);
       this.draw();
       // Lower the resolution on devices that cannot keep up.
-      if (gap > 26 && gap < 400) this.slow++;
+      // Without a real graphics chip, drop detail at once, then draw less often so the page itself stays quick.
+      if (gap - this.rest > 90) { if (++this.stuck >= 4) { this.stuck = 0; if (this.quality > 0.36) { this.quality = Math.max(0.35, this.quality * 0.6); this.resize(); } else this.rest = Math.min(600, this.rest + 200); } } else this.stuck = 0;
+      if (gap > 26) this.slow++;
       if (++this.count % 45 === 0) { if (this.slow > 24 && this.quality > 0.45) { this.quality *= 0.8; this.resize(); } this.slow = 0; }
     }
-    this.raf = requestAnimationFrame(this.frame);
+    if (this.rest) { this.raf = -1; setTimeout(() => { if (this.raf === -1) this.raf = requestAnimationFrame(this.frame); }, this.rest); }
+    else this.raf = requestAnimationFrame(this.frame);
   };
 
   private pair: { a: string; b: string | null; k: number; go: number } = { a: "hero", b: null, k: 0, go: 0 };

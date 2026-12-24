@@ -1,7 +1,7 @@
 // Photographs the running 3D stage for the still pictures shown before it loads. Start the site on port 3300 first.
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
-const pages = { hero: "/", hotel: "/rooms", door: "/table", road: "/getting-here", boat: "/book", light: "/about", "w-causeway": "/rooms/causeway", "w-pool": "/rooms/pool", "w-loft": "/rooms/loft", "w-lamp": "/rooms/lamp" };
+const pages = { hero: "/", hotel: "/rooms", door: "/table", road: "/getting-here", boat: "/book", "w-causeway": "/rooms/causeway", "w-pool": "/rooms/pool", "w-loft": "/rooms/loft", "w-lamp": "/rooms/lamp" };
 const only = process.argv.slice(2), b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 for (const [shape, width, height] of [["w", 1440, 810], ["t", 700, 1300]]) {
   const p = await b.newPage({ viewport: { width, height }, reducedMotion: "reduce" });

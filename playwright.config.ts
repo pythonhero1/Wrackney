@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 45_000,
-  workers: 3,
+  timeout: 60_000,
+  workers: process.env.CI ? 2 : 3,
   fullyParallel: true,
   reporter: "list",
   use: { baseURL: "http://localhost:3300", launchOptions: { args } },
