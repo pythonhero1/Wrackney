@@ -8,5 +8,5 @@ export function Backdrop({ scene, level = 26, lit, force }: { scene: SceneId; le
   return <Still scene={scene} />;
 }
 export const Still = ({ scene }: { scene: SceneId }) => (
-  <picture className="still"><source media="(max-aspect-ratio: 85/100)" srcSet={`/posters/${scene}-t.webp`} /><img src={`/posters/${scene}-w.webp`} alt="" fetchPriority="high" /></picture>
+  <picture className="still" data-of={scene}><source media="(max-aspect-ratio: 85/100)" srcSet={`/posters/${scene}-t.webp`} /><img src={`/posters/${scene}-w.webp`} alt="" fetchPriority="high" /></picture>
 );

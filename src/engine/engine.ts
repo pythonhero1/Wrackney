@@ -1,14 +1,14 @@
 // Draws the scene behind the page. The room was rendered once for every light in it; the shaders add those pictures
 // back together and fill in what is alive: the sea, the sky, the fish and the lamps.
 import data from "@/data/scenes.json";
+import { camera, islandCrop, type V3 } from "./camera";
 import { CHECK, VERT } from "./common";
 import { ROAD } from "./road";
-import { eased, frames, HIGH, LOW, mouse, status, want, type SceneId } from "./state";
+import { changed, eased, frames, HIGH, LOW, mouse, status, want, type SceneId } from "./state";
 import { TABLE } from "./table";
 import { TRAY } from "./tray";
 import { WINDOW } from "./window";
 
-type V3 = [number, number, number];
 type Shot = { size: number[]; loc: number[]; to: number[]; tx: number; max: number[]; hr?: number[]; G?: number[][]; posts?: number[][]; lan?: number[][] };
 type Loaded = { key: string; id: SceneId; shape: "w" | "t"; shot: Shot; tex: WebGLTexture; asp: number; X: V3; Y: V3; Z: V3; put: (q: readonly number[]) => V3; kind: Kind };
 type Kind = "window" | "island" | "table" | "road";
@@ -29,13 +29,12 @@ const ROOM: Record<string, { edge: number; sill: number; steam?: number[]; moon:
   loft: { edge: 1.12, sill: 0.8, moon: 0.13, keep: [0.5, 0.36] },
   lamp: { edge: 3, sill: 0.72, moon: 0.05, keep: [0.5, 0.4] },
 };
-const len = (v: number[]) => Math.hypot(...v), unit = (v: number[]) => v.map((x) => x / len(v)) as V3;
-const cross = (a: number[], b: number[]): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 
-export function start(canvas: HTMLCanvasElement): () => void {
+const SIZES = [1, 0.6, 0.35];
+/** `lite` counts how often the graphics card has given up, and starts with smaller pictures each time. */
+export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => void): () => void {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) throw new Error("WebGL 2 is not available");
   const g = gl, calm = matchMedia("(prefers-reduced-motion: reduce)"), full = new URLSearchParams(location.search).has("full");
@@ -66,12 +65,15 @@ export function start(canvas: HTMLCanvasElement): () => void {
     const w = x.measureText("Wrackney").width; x.translate(1024, 392); x.scale(Math.min(1, 2010 / w), 1); x.fillText("Wrackney", 0, 0);
     sign ??= texture(); g.bindTexture(g.TEXTURE_2D, sign); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); print = "";
   }
+  const say = (s: string) => { status.log.push(s); };
+  const photo = (on: boolean) => { canvas.parentElement?.toggleAttribute("data-hidden", on); if (status.photo !== on) { status.photo = on; changed(); } };
+  const card = g.getExtension("WEBGL_debug_renderer_info"); say(`${g.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : g.RENDERER)}, sheet ${maxTex}, lite ${lite}`);
   writeSign(); void document.fonts.ready.then(() => { if (!dead) writeSign(); });
 
   /** Only the scene on show, the one on its way and one more stay on the graphics card. */
   function tidy(key: string) {
     for (const old of [...sets.keys()]) {
-      if (sets.size <= 2) break;
+      if (sets.size <= (lite ? 1 : 2)) break;
       if (old === key || old === now?.key || old === next_?.key || old === asked) continue;
       const job = sets.get(old)!; sets.delete(old); void job.then((s) => g.deleteTexture(s.tex), () => {});
     }
@@ -103,20 +105,19 @@ export function start(canvas: HTMLCanvasElement): () => void {
       // Which pictures have something in them, so an empty one can be told from a dark one.
       c.width = c.height = 32; const seen = pics.map((p) => { pen.drawImage(p, 0, 0, 32, 32); return pen.getImageData(0, 0, 32, 32).data.some((v, n) => n % 4 === 0 && v > 24); });
       let tex: WebGLTexture | null = null;
-      for (const part of [1, 0.6, 0.35]) {
+      for (const part of SIZES.slice(Math.min(lite, 2))) {
         tidy(key); while (g.getError() !== g.NO_ERROR);
         const k = most * part, w = Math.floor(w0 * k), h = Math.floor(h0 * k), t = texture();
         g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w * cols, h * 3, 0, g.RGBA, g.UNSIGNED_BYTE, null);
         if (k < 1) { c.width = w; c.height = h; }
         pics.forEach((p, n) => { if (k < 1) pen.drawImage(p, 0, 0, w, h); g.texSubImage2D(g.TEXTURE_2D, 0, (n % cols) * w, Math.floor(n / cols) * h, g.RGBA, g.UNSIGNED_BYTE, k < 1 ? c : p); });
-        if (g.getError() === g.NO_ERROR && arrived(t, cols, seen)) { tex = t; break; }
+        const err = g.getError(), ok = err === g.NO_ERROR && arrived(t, cols, seen); say(`${key} ${w * cols}x${h * 3} ${ok ? "ok" : `failed, code ${err}`}`);
+        if (ok) { tex = t; break; }
         g.deleteTexture(t);
         for (const old of [...sets.keys()]) if (old !== key && old !== now?.key) { const j = sets.get(old)!; sets.delete(old); void j.then((s) => g.deleteTexture(s.tex), () => {}); }
       }
       if (!tex) throw new Error("no room on the graphics card");
-      const f = unit(shot.to.map((v, i) => v - shot.loc[i])), ax = unit(cross(f, [0, 0, 1])), ay = cross(ax, f), asp = w0 / h0, tx = shot.tx, ty = tx / asp;
-      const put = (q: readonly number[]): V3 => { const v = q.map((a, i) => a - shot.loc[i]), z = dot(v, f); return [(dot(v, ax) / z / tx) * 0.5 + 0.5, 0.5 - (dot(v, ay) / z / ty) * 0.5, z]; };
-      return { key, id, shape, shot, tex, asp, kind, put, X: ax.map((v) => v * tx) as V3, Y: ay.map((v) => v * ty) as V3, Z: f.map((v) => -v) as V3 };
+      return { key, id, shape, shot, tex, kind, ...camera(shot) };
     })();
     sets.set(key, job);
     job.catch(() => { if (sets.get(key) === job) sets.delete(key); });
@@ -136,7 +137,7 @@ export function start(canvas: HTMLCanvasElement): () => void {
 
   function frame(cw: number, ch: number, gap: number, dt: number, still: boolean) {
     const shape = want.scene !== "table" && cw / ch < 0.85 ? "t" : "w", key = `${want.scene}-${shape}`;
-    if (key !== asked) { if (tried !== key) { tried = key; fails = 0; canvas.parentElement?.removeAttribute("data-hidden"); } asked = key; load(want.scene, shape).then((s) => { if (asked === key && sets.has(key)) { if (now && now.id === s.id) now = s; else next_ = s; } }, () => { if (dead || asked !== key) return; if (++fails < 3) window.setTimeout(() => { if (asked === key) asked = ""; }, 700 * fails); else canvas.parentElement?.setAttribute("data-hidden", "true"); }); }
+    if (key !== asked) { if (tried !== key) { tried = key; fails = 0; if (status.photo && status.live) photo(false); } asked = key; load(want.scene, shape).then((s) => { if (asked === key && sets.has(key)) { if (now && now.id === s.id) now = s; else next_ = s; } }, (e: unknown) => { say(`${key}: ${e instanceof Error ? e.message : String(e)}`); if (dead || asked !== key) return; if (++fails < 3) window.setTimeout(() => { if (asked === key) asked = ""; }, 700 * fails); else photo(true); }); }
     // Lamps go down, the scene changes in the dark, lamps come up.
     const leaving = !!now && now.id !== want.scene;
     if (still) { if (next_ && next_.key === asked) { now = next_; next_ = null; } fade = now ? 1 : 0; }
@@ -151,9 +152,10 @@ export function start(canvas: HTMLCanvasElement): () => void {
     if (!still) { clock += Math.min(0.05, dt); mx += (mouse.x - mx) * k(3); my += (mouse.y - my) * k(3); } else { mx = my = vel = 0; }
     if (!still) vel += ((L - prev) / Math.max(dt, 0.008) - vel) * 0.12; prev = L;
 
-    const A = cw / ch, room = ROOM[s.id], keep = s.kind === "table" ? [0.5 + (E.at[0] / 2.25) * 0.42, 0.5] : s.kind === "window" ? (s.shape === "t" ? [s.id === "home" ? 0.62 : 0.5, 0.42] : room.keep) : s.kind === "road" ? [0.5, 0.5] : [0.5, s.shape === "w" ? 0 : 0.55];
+    const A = cw / ch, room = ROOM[s.id], keep = s.kind === "table" ? [0.5 + (E.at[0] / 2.25) * 0.42, 0.5] : s.kind === "window" ? (s.shape === "t" ? [s.id === "home" ? 0.62 : 0.5, 0.42] : room.keep) : s.kind === "road" ? [0.5, 0.5] : [0.5, 0.5];
     let cx = 1, cy = 1; if (A > s.asp) cy = s.asp / A; else cx = A / s.asp; const zoom = s.kind === "window" ? 1.035 : 1.02; cx /= zoom; cy /= zoom;
-    const ox = (1 - cx) * keep[0] + (s.kind === "window" ? mx * 0.007 : s.kind === "island" && s.shape === "w" ? -0.065 : 0), oy = (1 - cy) * keep[1] + (s.kind === "window" ? my * 0.005 : 0);
+    let ox = (1 - cx) * keep[0] + (s.kind === "window" ? mx * 0.007 : 0), oy = (1 - cy) * keep[1] + (s.kind === "window" ? my * 0.005 : 0);
+    if (s.kind === "island") ({ cx, cy, ox, oy } = islandCrop(A, s.asp, s.shape === "t"));
     const put = (p: readonly number[]): [number, number] => { const q = s.put(p); return [((q[0] - ox) / cx) * cw, ((q[1] - oy) / cy) * ch]; };
 
     // With reduced motion, only draw when something is different.
@@ -162,12 +164,12 @@ export function start(canvas: HTMLCanvasElement): () => void {
 
     const G = s.shot.G ?? [], base = s.put([0, 0.54, 0])[1], one = s.put([0, 0.54, 1])[1];
     frames.forEach((f) => f({
-      dt, put,
+      dt, put, id: s.id,
       line: room ? put([room.edge, 0.54, Math.max(room.sill, L)]) : [0, 0],
       lamps: G.map((q) => { const [x, y] = put(q.slice(0, 3)); return [x, y, ((q[3] / s.put(q.slice(0, 3))[2] / s.shot.tx) * 0.5 / cx) * cw]; }),
       levelAt: (y) => ((y / ch) * cy + oy - base) / (one - base),
     }));
-    if (!status.live && fade > 0.02) { status.live = true; canvas.parentElement?.setAttribute("data-live", "true"); }
+    if (!status.live && fade > 0.02) { status.live = true; photo(false); canvas.parentElement?.setAttribute("data-live", "true"); }
     canvas.parentElement?.setAttribute("data-scene", s.id);
   }
 
@@ -214,7 +216,7 @@ export function start(canvas: HTMLCanvasElement): () => void {
     if (++count % 30 === 0) { if (slow > 18) { if (scale > 0.42) scale = Math.max(0.38, scale * (gap > 90 ? 0.6 : 0.82)); else if (gap - rest > 90) rest = Math.min(500, rest + 150); } slow = 0; }
   }
   let mx = 0, my = 0, fails = 0, tried = "", next_: Loaded | null = null;
-  const lost = (e: Event) => { e.preventDefault(); stop(); status.broken = true; };
+  const lost = (e: Event) => { e.preventDefault(); say(`crashed while showing ${want.scene}`); stop(); photo(true); crashed(); };
   canvas.addEventListener("webglcontextlost", lost);
   function stop() { dead = true; cancelAnimationFrame(raf); clearTimeout(timer); status.live = false; canvas.parentElement?.removeAttribute("data-live"); }
   raf = requestAnimationFrame(draw);

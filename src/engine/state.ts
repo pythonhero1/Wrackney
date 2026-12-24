@@ -11,12 +11,14 @@ export type Frame = {
   /** Page position of a point in the scene. */
   put: (p: readonly number[]) => [number, number];
   dt: number;
+  /** The scene this is, which is still the last one while the next loads. */
+  id: SceneId;
 };
 export const want = { scene: "home" as SceneId, level: 0.62, lit: [1, 1, 1], window: 1, lampAngle: 3.1, at: [-0.7, 0.35] as [number, number], walk: 1, hand: 1, night: null as number | null, held: false };
 export const eased = { level: LOW, lit: [0, 0, 0], window: 1, lampAngle: 3.1, at: [-0.7, 0.35] as [number, number], walk: 1, hand: 1, night: 0 };
 export const mouse = { x: 0, y: 0 };
 export const frames = new Set<(f: Frame) => void>();
-export const status = { live: false, broken: false, touched: false, paused: false };
+export const status = { live: false, broken: false, touched: false, paused: false, photo: false, log: [] as string[] };
 const subs = new Set<() => void>();
 let version = 0;
 export const changed = () => { version++; subs.forEach((f) => f()); };
@@ -44,5 +46,7 @@ export const useSea = () => useSyncExternalStore(listen, cent, () => 26);
 export const useLamps = () => useSyncExternalStore(listen, () => want.lit.join(), () => "1,1,1").split(",").map(Number);
 export const useWindow = () => useSyncExternalStore(listen, () => want.window, () => 1);
 export const useScene = () => useSyncExternalStore(listen, () => want.scene, () => "home" as SceneId);
+/** True when the live scene could not be shown and a photograph stands in for it. */
+export const usePhoto = () => useSyncExternalStore(listen, () => status.photo, () => false);
 export const useVersion = () => useSyncExternalStore(listen, () => version, () => 0);
 export const fromCent = (n: number) => LOW + ((HIGH - LOW) * n) / 100;

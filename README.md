@@ -58,6 +58,7 @@ There is no 3D library and no animation library.
 - Every page is static. Words and a still picture come first, then the live scene fades in over it.
 - Phones get their own framing and smaller pictures. If a device struggles, the scene lowers its detail. It rests when you scroll past it.
 - With reduced motion on, the water stands still and changes are instant.
+- If the graphics card gives up, the scene starts again with smaller pictures. If it still can't show the island, photographs take over and the lamp and tide keep working. Add `?check` to an address to see what the card reported.
 - Without WebGL 2, each page keeps its still picture and everything else works.
 - Everything works from the keyboard. Every page is checked with axe on desktop and phone sizes.
 
@@ -82,6 +83,7 @@ Then open [http://localhost:3000](http://localhost:3000). There are no accounts,
 | `npm run lint` and `npm run typecheck` | Checks the code |
 | `npm test` | Tests the tide and the booking sums |
 | `npm run test:e2e` | Tests the built site in a real browser |
+| `node scripts/island-photos.mjs` | Retakes the backup photographs of the island (port 3300 too) |
 | `npm run posters` and `npm run screenshots` | Retakes the still pictures (needs the site running on port 3300) |
 
 The Blender scripts are in `scripts/render`.
