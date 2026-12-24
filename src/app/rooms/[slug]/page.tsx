@@ -25,7 +25,7 @@ export default async function RoomPage({ params }: Props) {
       </section>
       <section data-cover className="cover" style={{ background: r.wall }}>
         <div className="grid min-[960px]:grid-cols-2">
-          <div className="relative min-h-[118vw] overflow-hidden min-[960px]:min-h-[110svh]"><div className="min-[960px]:sticky min-[960px]:top-0 max-[959px]:absolute max-[959px]:inset-0 min-[960px]:h-svh"><Image src={`/pictures/detail-${r.slug}.webp`} alt={r.detail} fill sizes="(min-width: 960px) 50vw, 100vw" className="object-cover" /></div></div>
+          <div className="relative min-h-[118vw] overflow-clip min-[960px]:min-h-[110svh]"><div className="min-[960px]:sticky min-[960px]:top-0 max-[959px]:absolute max-[959px]:inset-0 min-[960px]:h-svh"><Image src={`/pictures/detail-${r.slug}.webp`} alt={r.detail} fill sizes="(min-width: 960px) 50vw, 100vw" className="object-cover" /></div></div>
           <div className="px-[max(4vw,20px)] py-[clamp(64px,9vw,150px)]"><p className="big">{r.about.slice(0, r.about.indexOf(". ") + 1)}</p><p className="lead mt-7 max-w-[30em]">{r.about.slice(r.about.indexOf(". ") + 2)}</p>
             <dl className="mt-14 grid grid-cols-2 gap-x-8 gap-y-9">{[["Window", r.window], ["Bed", r.bed], ["Sleeps", String(r.sleeps)], ["Size", r.size]].map(([k, v]) => <div key={k}><dt className="text-dim">{k}</dt><dd className="mt-1 font-serif text-[clamp(1.3rem,2vw,1.9rem)] leading-tight">{v}</dd></div>)}</dl>
             <ul className="mt-14 flex flex-wrap gap-3">{r.has.map((h) => <li key={h} className="rounded-full border-2 border-cream/45 px-5 py-2.5 font-medium">{h}</li>)}</ul></div>

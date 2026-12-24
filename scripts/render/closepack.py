@@ -13,5 +13,13 @@ for a in sys.argv[2:]:
         c=c+x*w
     al=np.clip(rd(d,'alpha')[...,:1],0,1);H=c.shape[0]
     k=np.percentile(c.max(-1)[al[...,0]>.9],92);c=c+(1-al)*np.linspace(.55,1.2,H)[:,None,None]*np.array([.004,.085,.095])*k*(name.startswith('detail'));e=(.62 if name.startswith('place') else .5)/k;e={'cross-dry':.72,'cross-wet':1.7}.get(name,e);c=c*e;print(name,G,round(float(e),2),flush=True)
-    if name.startswith('place'):Y=np.linspace(0,1,H)[:,None,None];c=c+(1-al)*(np.array([.010,.040,.050])*(1-Y)+np.array([.16,.060,.030])*Y**1.5)
+    # night behind the model fades out before it meets the dark table; the sea in the windows gets soft, far-off lights
+    W=c.shape[1];Y,X=np.mgrid[0:H,0:W]/H;Y=Y[...,None];X=X[...,None];r=np.random.default_rng(len(name)+3)
+    if name.startswith('place'):
+        E={'place-bathing-huts':.36,'place-lighthouse':.27,'place-road':.36,'place-tidal-pool':.13,'place-rowing-boat':.60}[name];c=c+(1-al)*np.array([.016,.075,.090])*np.clip(1-Y/E,0,1)**1.4
+    if name.startswith('detail'):
+        o=0
+        for _ in range(46):
+            x,y,q=r.random()*W/H,r.random()*.8,r.uniform(.006,.030);d=np.sqrt((X-x)**2+(Y-y)**2)/q;o=o+np.clip((1.08-d)*9,0,1)*(.55+.45*np.clip(d,0,1)**4)*r.uniform(.03,.22)*np.array([(.25,1,.75),(.6,1,.8),(1,.8,.4)][r.integers(3)])
+        ray=np.clip(np.sin((X+Y*.35)*9+1)*.5+np.sin((X+Y*.35)*23)*.3,0,1)*np.clip(1-Y*1.3,0,1);c=c+(1-al)*(o*.55+ray*np.array([.01,.11,.11]))
     c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);Image.fromarray((np.clip(c,0,1)**(1/2.2)*255).astype('u1')).save(f'{sys.argv[1]}/{name}.webp',quality=80,method=6)
