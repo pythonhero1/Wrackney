@@ -37,10 +37,12 @@ export class World {
   private pose = poseOf("hero"); private mesh = "hero";
   private flight: { from: Pose; mesh: string; to: ViewId; k: number; secs: number } | null = null;
   private at: ViewId | null = null; private railAt = 0;
-  private time = 20; private level = 0; private quality = 1; private raf = 0; private last = 0; private slow = 0; private stuck = 0; private rest = 0; private count = 0;
+  private time = 20; private level = 0; private quality = 1; private raf = 0; private last = 0; private slow = 0; private stuck = 0; private rest = 0; private probe = 0; private shown = ""; private count = 0;
   private px = 0; private py = 0; private gx = 0; private gy = 0;
   private still = matchMedia("(prefers-reduced-motion: reduce)");
   private dir: string; private keep: number; private dead = false; private off = new AbortController();
+  /** Add ?full to an address to keep full detail, for taking pictures on a machine without a graphics chip. */
+  private full = new URLSearchParams(location.search).has("full");
   onReady?: () => void;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -142,16 +144,30 @@ export class World {
       const sea = seaAt(now.day, now.minute);
       this.level = calm ? sea : this.level + (sea - this.level) * (1 - Math.exp(-dt * 3));
       this.move(dt, calm);
-      this.draw();
+      // With reduced motion the picture only changes when something is asked of it.
+      const key = calm ? [now.minute, this.pose.c, this.pair.a, this.pair.b, this.pair.k, this.canvas.width, this.canvas.height, scene.debug, scene.pins.size, this.views.size, this.at].join() : "";
+      if (!calm || key !== this.shown) { this.shown = key; this.draw(); if (this.probe < 3 && this.at && !this.full) this.measure(); }
       // Lower the resolution on devices that cannot keep up.
       // Without a real graphics chip, drop detail at once, then draw less often so the page itself stays quick.
-      if (gap - this.rest > 90) { if (++this.stuck >= 4) { this.stuck = 0; if (this.quality > 0.36) { this.quality = Math.max(0.35, this.quality * 0.6); this.resize(); } else this.rest = Math.min(600, this.rest + 200); } } else this.stuck = 0;
-      if (gap > 26) this.slow++;
+      if (this.full) this.slow = 0;
+      else if (gap - this.rest > 90) { if (++this.stuck >= 4) { this.stuck = 0; if (this.quality > 0.36) { this.quality = Math.max(0.35, this.quality * 0.6); this.resize(); } else this.rest = Math.min(600, this.rest + 200); } } else this.stuck = 0;
+      if (gap > 26 && !this.full) this.slow++;
       if (++this.count % 45 === 0) { if (this.slow > 24 && this.quality > 0.45) { this.quality *= 0.8; this.resize(); } this.slow = 0; }
     }
     if (this.rest) { this.raf = -1; setTimeout(() => { if (this.raf === -1) this.raf = requestAnimationFrame(this.frame); }, this.rest); }
     else this.raf = requestAnimationFrame(this.frame);
   };
+
+  /** Times three real frames at the start and picks a level of detail this device can manage. */
+  private measure() {
+    const g = this.g, t = performance.now();
+    this.shown = "";
+    g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+    const ms = performance.now() - t;
+    if (++this.probe < 3) return;
+    if (ms > 120) { this.quality = 0.35; this.rest = 300; } else if (ms > 45) this.quality = 0.5;
+    this.resize();
+  }
 
   private pair: { a: string; b: string | null; k: number; go: number } = { a: "hero", b: null, k: 0, go: 0 };
   private move(dt: number, calm: boolean) {
