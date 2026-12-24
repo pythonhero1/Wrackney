@@ -32,7 +32,8 @@ const ROOM: Record<string, { edge: number; sill: number; steam?: number[]; moon:
 const mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 
-const SIZES = [1, 0.6, 0.35];
+const WAYS: [size: number, whole: boolean][] = [[1, false], [1, true], [0.6, true], [0.35, true]];
+const LOST = "the pictures did not arrive";
 /** `lite` counts how often the graphics card has given up, and starts with smaller pictures each time. */
 export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => void): () => void {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -79,7 +80,7 @@ export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => vo
     }
   }
   /** Reads the finished sheet back at a small size. A card that ran out of memory leaves it black without saying so. */
-  function arrived(tex: WebGLTexture, cols: number, seen: boolean[]) {
+  function missing(tex: WebGLTexture, cols: number, seen: boolean[]) {
     const W = cols * 32, H = 96, px = new Uint8Array(W * H * 4), out = texture(), fb = g.createFramebuffer();
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null);
     g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, out, 0);
@@ -88,7 +89,8 @@ export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => vo
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(fb); g.deleteTexture(out);
     const lit = seen.map(() => false);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4] > 3) lit[Math.floor(y / 32) * cols + Math.floor(x / 32)] = true;
-    return g.getError() === g.NO_ERROR && seen.every((v, n) => !v || lit[n]);
+    const err = g.getError(), gone = seen.flatMap((v, n) => (v && !lit[n] ? [n] : []));
+    return err !== g.NO_ERROR ? `reading back, code ${err}` : gone.length ? `blank ${gone.join()} of ${seen.length}` : "";
   }
   let checker: Prog | null = null;
   const check = () => (checker ??= link("check", CHECK));
@@ -105,18 +107,25 @@ export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => vo
       // Which pictures have something in them, so an empty one can be told from a dark one.
       c.width = c.height = 32; const seen = pics.map((p) => { pen.drawImage(p, 0, 0, 32, 32); return pen.getImageData(0, 0, 32, 32).data.some((v, n) => n % 4 === 0 && v > 24); });
       let tex: WebGLTexture | null = null;
-      for (const part of SIZES.slice(Math.min(lite, 2))) {
+      // Picture by picture is the lightest way in. Some Intel Macs lose sheets filled like that, so then the whole sheet goes over in one piece.
+      for (const [part, whole] of WAYS.slice(lite ? lite + 1 : 0)) {
         tidy(key); while (g.getError() !== g.NO_ERROR);
-        const k = most * part, w = Math.floor(w0 * k), h = Math.floor(h0 * k), t = texture();
-        g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w * cols, h * 3, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-        if (k < 1) { c.width = w; c.height = h; }
-        pics.forEach((p, n) => { if (k < 1) pen.drawImage(p, 0, 0, w, h); g.texSubImage2D(g.TEXTURE_2D, 0, (n % cols) * w, Math.floor(n / cols) * h, g.RGBA, g.UNSIGNED_BYTE, k < 1 ? c : p); });
-        const err = g.getError(), ok = err === g.NO_ERROR && arrived(t, cols, seen); say(`${key} ${w * cols}x${h * 3} ${ok ? "ok" : `failed, code ${err}`}`);
-        if (ok) { tex = t; break; }
+        const k = most * part, w = Math.floor(w0 * k), h = Math.floor(h0 * k), W = w * cols, H = h * 3, t = texture();
+        g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
+        if (whole) {
+          c.width = W; c.height = H; pen.fillRect(0, 0, W, H); pics.forEach((p, n) => pen.drawImage(p, (n % cols) * w, Math.floor(n / cols) * h, w, h));
+          g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(pen.getImageData(0, 0, W, H).data.buffer)); c.width = c.height = 1;
+        } else {
+          g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+          if (k < 1) { c.width = w; c.height = h; }
+          pics.forEach((p, n) => { if (k < 1) pen.drawImage(p, 0, 0, w, h); g.texSubImage2D(g.TEXTURE_2D, 0, (n % cols) * w, Math.floor(n / cols) * h, g.RGBA, g.UNSIGNED_BYTE, k < 1 ? c : p); });
+        }
+        const err = g.getError(), lost = err === g.NO_ERROR ? missing(t, cols, seen) : `code ${err}`; say(`${key} ${W}x${H} ${whole ? "in one piece" : "in parts"}: ${lost ? `failed, ${lost}` : "ok"}`);
+        if (!lost) { tex = t; break; }
         g.deleteTexture(t);
         for (const old of [...sets.keys()]) if (old !== key && old !== now?.key) { const j = sets.get(old)!; sets.delete(old); void j.then((s) => g.deleteTexture(s.tex), () => {}); }
       }
-      if (!tex) throw new Error("no room on the graphics card");
+      if (!tex) throw new Error(LOST);
       return { key, id, shape, shot, tex, kind, ...camera(shot) };
     })();
     sets.set(key, job);
@@ -137,7 +146,7 @@ export function start(canvas: HTMLCanvasElement, lite: number, crashed: () => vo
 
   function frame(cw: number, ch: number, gap: number, dt: number, still: boolean) {
     const shape = want.scene !== "table" && cw / ch < 0.85 ? "t" : "w", key = `${want.scene}-${shape}`;
-    if (key !== asked) { if (tried !== key) { tried = key; fails = 0; if (status.photo && status.live) photo(false); } asked = key; load(want.scene, shape).then((s) => { if (asked === key && sets.has(key)) { if (now && now.id === s.id) now = s; else next_ = s; } }, (e: unknown) => { say(`${key}: ${e instanceof Error ? e.message : String(e)}`); if (dead || asked !== key) return; if (++fails < 3) window.setTimeout(() => { if (asked === key) asked = ""; }, 700 * fails); else photo(true); }); }
+    if (key !== asked) { if (tried !== key) { tried = key; fails = 0; if (status.photo && status.live) photo(false); } asked = key; load(want.scene, shape).then((s) => { if (asked === key && sets.has(key)) { if (now && now.id === s.id) now = s; else next_ = s; } }, (e: unknown) => { say(`${key}: ${e instanceof Error ? e.message : String(e)}`); if (dead || asked !== key) return; if (++fails < 3 && !(e instanceof Error && e.message === LOST)) window.setTimeout(() => { if (asked === key) asked = ""; }, 700 * fails); else photo(true); }); }
     // Lamps go down, the scene changes in the dark, lamps come up.
     const leaving = !!now && now.id !== want.scene;
     if (still) { if (next_ && next_.key === asked) { now = next_; next_ = null; } fade = now ? 1 : 0; }
