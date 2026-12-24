@@ -12,7 +12,7 @@ for (const path of pages) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(page.getByRole("slider", { name: "Time of day" })).toBeVisible();
+    await expect(page.locator("[data-stage]")).toHaveAttribute("data-live", "true", { timeout: 40_000 });
     expect(await problems(page)).toEqual([]);
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(300);
@@ -21,7 +21,7 @@ for (const path of pages) {
     expect(errors).toEqual([]);
   });
 }
-test("a missing page says so and keeps the island", async ({ page }) => {
+test("a missing page says so", async ({ page }) => {
   expect((await page.goto("/nowhere"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "This page is under water" })).toBeVisible();
 });

@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
+import { Backdrop } from "@/components/Backdrop";
 import { Footer } from "@/components/Footer";
-import { Panel } from "@/components/Panel";
-import { Rise } from "@/components/Rise";
-import { Scene } from "@/components/Scene";
-import { XRay } from "@/components/XRay";
-export const metadata: Metadata = { title: "How it was made", description: "Wrackney is a concept project by Oderinde Stephen. See how the island, the tide and the light work." };
-const parts = [["One number moves the sea", "Every page shares one tide. The water, the menu, the calendar and the boat all read the same number, so they always agree."], ["Pictures you can fly through", "The island was modelled in Blender and photographed from thirteen places, by day and by night. The browser knows how far away every point is, so it can turn each picture back into a solid scene and fly to the next one."], ["Water that knows the ground", "For every point on screen, the site checks if the ground is lower than the sea. If it is, it adds water of the right depth, with waves, foam and reflections."], ["Rooms with real windows", "The glass is cut out of each room, so the sea outside is live. Change the time and the light changes inside too."], ["Kind to phones", "Phones get smaller pictures, and the sea lowers its own detail if a device struggles. If you turn off motion, the camera cuts instead of flying."]];
+import { LightSwitches } from "@/components/LightSwitches";
+export const metadata: Metadata = { title: "How it was made", description: "Wrackney is a concept project by Oderinde Stephen. Take the light in the first room apart and see how it works." };
+const parts = [["Every light is its own picture", "Each room was built in 3D and rendered once for every lamp, candle and strip of window. The page adds them together live, so a switch really does take that lamp’s light off the walls."], ["The sea is never a picture", "Nothing you see through the glass was rendered beforehand. The sky, the waves, the fish and the seal are worked out for every point of the window, many times a second."], ["The window lights the room", "As the water climbs, each strip of glass changes from sunset to deep green, and the room changes with it."], ["One tide for everything", "The road, the calendar, the tide table and your crossing ticket all use the same short piece of maths, so they always agree."], ["Kind to phones", "Phones get their own framing and smaller pictures. The scene lowers its detail if a device struggles, and rests when you scroll past it. With reduced motion on, the water stands still."]];
 export default function About() {
   return (
     <>
-      <Scene view="hero" hour={870} />
-      <section className="screen wrap flex flex-col justify-between gap-8 pb-[5svh] pt-[calc(var(--head)+1.500vw)] !max-w-none text-white"><h1 className="max-w-[8em] text-[clamp(2.1rem,4.6vw,4.6rem)] [text-shadow:0_2px_40px_#04222c,0_0_10px_#04222c99]"><Rise text="Take the island apart" /></h1><div className="text-ink"><XRay /></div></section>
-      <Panel>
-        <section className="wrap grid gap-10 py-[clamp(56px,8vw,110px)] min-[860px]:grid-cols-2"><h2 className="title max-w-[10em]">A hotel that doesn&rsquo;t exist, for a studio that does</h2><div className="lead"><p>Wrackney is a concept project. The hotel, the island, the tide times and the prices are all invented. Nothing here can be booked.</p><p className="mt-4">It was designed and built by <a className="link" href="https://oderindestephen.com/">Oderinde Stephen</a>. If you want a website people remember, get in touch.</p></div></section>
-        <section className="bg-sand"><div className="wrap py-[clamp(56px,7vw,104px)]"><h2 className="title mb-12">How it works</h2><div className="grid gap-x-12 gap-y-10 min-[760px]:grid-cols-2">{parts.map(([h, t]) => <div key={h} className="arrive border-t-2 border-ink pt-4"><h3 className="text-[1.6rem]">{h}</h3><p className="mt-2.5 max-w-[34em]">{t}</p></div>)}</div></div></section>
-      </Panel>
+      <Backdrop scene="home" level={62} force />
+      <LightSwitches />
+      <div data-cover className="cover">
+        <section className="bg-lamp text-ink"><div className="wrap grid gap-10 py-[clamp(72px,9vw,150px)] min-[960px]:grid-cols-[1.3fr_1fr]"><h2 className="huge max-w-[9em]">A hotel that doesn&rsquo;t exist, by a studio that does</h2><div className="lead"><p>Wrackney is a concept project. The hotel, the island, the tide times and the prices are all invented. Nothing here can be booked.</p><p className="mt-5">It was designed and built by Oderinde Stephen. If you want a website people remember, get in touch.</p><a className="btn mt-8 bg-ink text-cream" href="https://oderindestephen.com/">Visit oderindestephen.com</a></div></div></section>
+        <section className="bg-bark"><div className="wrap py-[clamp(72px,9vw,150px)]"><h2 className="big mb-6">How it works</h2>{parts.map(([h, t]) => <div key={h} className="grid gap-x-10 gap-y-3 border-t border-cream/25 py-9 min-[900px]:grid-cols-2"><h3 className="text-[clamp(1.6rem,2.6vw,2.4rem)]">{h}</h3><p className="lead max-w-[32em]">{t}</p></div>)}</div></section>
+      </div>
       <Footer />
     </>
   );

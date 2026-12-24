@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Backdrop } from "@/components/Backdrop";
 import { Footer } from "@/components/Footer";
-import { Panel } from "@/components/Panel";
-import { RoomCards } from "@/components/RoomCards";
-import { RoomStage } from "@/components/RoomStage";
-import { Scene } from "@/components/Scene";
+import { Tide } from "@/components/Tide";
 import { roomBy, rooms } from "@/data/rooms";
+import type { SceneId } from "@/engine/state";
 import { pounds } from "@/lib/booking";
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
@@ -18,19 +18,18 @@ export default async function RoomPage({ params }: Props) {
   const next = rooms[(rooms.indexOf(r) + 1) % rooms.length];
   return (
     <>
-      <Scene view={r.view} hour={r.hour} />
-      <RoomStage key={r.slug} room={r} />
-      <section className="screen wrap flex flex-col justify-end pb-[4svh] !max-w-none">
-        <div className="card flex max-w-[640px] flex-wrap min-[700px]:flex-nowrap items-end justify-between gap-x-8 gap-y-4 !p-6"><div className="min-w-0"><h1 className="text-[clamp(1.9rem,3.2vw,2.9rem)]">{r.name}</h1><p className="mt-1.5">{r.line}</p></div><Link href={`/book?room=${r.slug}`} className="btn btn-yel shrink-0">Book from {pounds(r.price)}</Link></div>
+      <Backdrop scene={r.slug as SceneId} level={48} />
+      <section data-scene-area className="relative h-svh min-h-[600px] overflow-hidden">
+        <Tide names={r.slug === "causeway" ? ["Left lamps", "Right lamp"] : undefined} />
+        <div className="foot"><h1 className="huge">{r.name}</h1><div className="max-w-[21em]"><p>{r.line}</p><Link href={`/book?room=${r.slug}`} className="btn btn-lamp mt-4">Book from {pounds(r.price)}</Link></div></div>
       </section>
-      <Panel>
-        <section className="wrap grid gap-12 py-[clamp(56px,8vw,110px)] min-[860px]:grid-cols-[1.25fr_1fr]">
-          <div><h2 className="title max-w-[11em]">{r.window.split(",")[0]}-facing, tide included</h2><p className="lead mt-6 max-w-[32em]">{r.about}</p><ul className="mt-8 grid gap-3 min-[520px]:grid-cols-2">{r.has.map((h) => <li key={h} className="flex items-center gap-3 font-medium"><svg viewBox="0 0 24 10" aria-hidden="true" className="w-6 shrink-0" fill="none" stroke="#176f73" strokeWidth="3" strokeLinecap="round"><path d="M2 6c3-5 6-5 10 0s7 4 10-1" /></svg>{h}</li>)}</ul></div>
-          <dl className="grid content-start">{[["Window", r.window], ["Bed", r.bed], ["Sleeps", String(r.sleeps)], ["Size", r.size], ["Price", `${pounds(r.price)} a night, breakfast included`]].map(([k, v]) => <div key={k} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-ink/25 py-4"><dt className="text-soft">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
-        </section>
-        <section className="bg-sand"><Link href={`/rooms/${next.slug}`} className="wrap group flex flex-wrap items-center justify-between gap-6 py-[clamp(40px,5vw,72px)]"><span><span className="block font-semibold">Go through the next window</span><span className="title font-serif leading-tight">{next.name}</span></span><svg viewBox="0 0 60 60" aria-hidden="true" className="size-16 transition-transform duration-500 ease-tide group-hover:translate-x-3"><circle cx="30" cy="30" r="30" fill="#ffc917" /><path d="M18 30h24M32 20l10 10-10 10" fill="none" stroke="#0d2f38" strokeWidth="3.500" strokeLinecap="round" strokeLinejoin="round" /></svg></Link></section>
-        <section className="wrap py-[clamp(56px,8vw,110px)]"><h2 className="title mb-12">The other rooms</h2><RoomCards list={rooms.filter((x) => x !== r && x !== next)} /></section>
-      </Panel>
+      <section data-cover className="cover" style={{ background: r.wall }}>
+        <div className="wrap grid gap-14 py-[clamp(72px,9vw,150px)] min-[960px]:grid-cols-[1.4fr_1fr]">
+          <div><p className="big">{r.about.slice(0, r.about.indexOf(". ") + 1)}</p><p className="lead mt-7 max-w-[32em]">{r.about.slice(r.about.indexOf(". ") + 2)}</p><ul className="mt-12 flex flex-wrap gap-3">{r.has.map((h) => <li key={h} className="rounded-full border-2 border-cream/45 px-5 py-2.5 font-medium">{h}</li>)}</ul></div>
+          <dl className="grid content-start">{[["Window", r.window], ["Bed", r.bed], ["Sleeps", String(r.sleeps)], ["Size", r.size], ["Price", `${pounds(r.price)} a night, with breakfast`]].map(([k, v]) => <div key={k} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-cream/30 py-4"><dt className="text-dim">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
+        </div>
+      </section>
+      <Link href={`/rooms/${next.slug}`} className="cover group block h-[78svh] min-h-[440px] overflow-hidden bg-night"><Image src={`/posters/${next.slug}-w.webp`} alt="" fill sizes="100vw" className="object-cover object-[50%_40%] transition-[scale] duration-1000 ease-tide group-hover:scale-[1.03]" /><span className="absolute inset-0 bg-linear-to-t from-night/90 to-night/0" /><span className="wrap absolute inset-x-0 bottom-10"><span className="font-semibold">{r.next}</span><span className="huge mt-1 block">{next.name}</span></span></Link>
       <Footer />
     </>
   );

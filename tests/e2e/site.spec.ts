@@ -1,55 +1,75 @@
 import { expect, test, type Page } from "@playwright/test";
-const slider = (page: Page) => page.getByRole("slider", { name: "Time of day" });
-const live = (page: Page) => expect(page.locator("[data-stage]")).toHaveAttribute("data-live", "true", { timeout: 30_000 });
+const live = (page: Page, scene?: string) => expect(page.locator(`[data-stage][data-live]${scene ? `[data-scene=${scene}]` : ""}`)).toHaveCount(1, { timeout: 40_000 });
 const calm = (page: Page) => page.emulateMedia({ reducedMotion: "reduce" });
+const middle = async (page: Page, sel: string) => { const b = (await page.locator(sel).boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; };
 
-test("the island comes to life, and stays the same one between pages", async ({ page }) => {
+test("the handle pulls the sea up the window and stays under the finger", async ({ page }) => {
+  await calm(page);
+  await page.goto("/rooms/pool");
+  await live(page, "pool");
+  const [x, y] = await middle(page, ".pull");
+  await page.mouse.move(x, y); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(x, y - i * 12);
+  await expect.poll(async () => Math.abs((await middle(page, ".pull"))[1] - (y - 72)), { timeout: 15_000 }).toBeLessThan(5);
+  await page.mouse.up();
+  expect(Number(await page.getByRole("slider", { name: "Height of the sea at the window" }).inputValue())).toBeGreaterThan(48);
+});
+test("the sea and the lamps work from the keyboard, and the words follow", async ({ page }) => {
+  await calm(page);
   await page.goto("/");
-  await live(page);
+  await live(page, "home");
+  await page.getByRole("slider", { name: "Height of the sea at the window" }).focus();
+  await page.keyboard.press("End");
+  await expect(page.getByText("High tide, night.")).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(page.getByText("Low tide, sunset.")).toBeVisible();
+  const lamp = page.getByRole("button", { name: "Right lamp" });
+  await expect(lamp).toBeVisible();
+  await lamp.focus(); await page.keyboard.press("Enter");
+  await expect(lamp).toHaveAttribute("aria-pressed", "false");
+});
+test("scrolling home brings the tide in", async ({ page }) => {
+  await calm(page);
+  await page.goto("/");
+  await live(page, "home");
+  await page.evaluate(() => scrollTo(0, innerHeight * 1.05));
+  await expect(page.getByText("High tide, night.")).toBeVisible();
+});
+test("the same stage lights each room in turn", async ({ page }) => {
+  await calm(page);
+  await page.goto("/rooms");
+  await live(page, "pool");
   await page.evaluate(() => { (document.querySelector("[data-stage] canvas") as HTMLCanvasElement & { mine?: boolean }).mine = true; });
-  await page.getByRole("link", { name: "See the rooms" }).first().evaluate((a: HTMLElement) => a.click());
-  await expect(page.getByRole("heading", { name: "Choose a window" })).toBeVisible();
+  await page.getByRole("button", { name: "Lamp Room" }).click();
+  await live(page, "lamp");
+  await page.getByRole("link", { name: /^Step inside/ }).click();
+  await expect(page).toHaveURL(/\/rooms\/lamp$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lamp Room" })).toBeVisible();
   expect(await page.evaluate(() => (document.querySelector("[data-stage] canvas") as HTMLCanvasElement & { mine?: boolean }).mine)).toBe(true);
 });
-test("the tide clock works from the keyboard and can be played and paused", async ({ page }) => {
+test("places on the model light up and set the tide", async ({ page }) => {
   await calm(page);
-  await page.goto("/about");
-  const s = slider(page), before = Number(await s.inputValue());
-  await s.focus(); await page.keyboard.press("ArrowRight");
-  await expect(s).toHaveValue(String(before + 5));
-  await expect(s).toHaveAttribute("aria-valuetext", /the road is (open|covered)/);
-  await page.getByRole("button", { name: "Play the tide" }).click();
-  await expect.poll(async () => Number(await s.inputValue())).not.toBe(before + 5);
-  await page.getByRole("button", { name: "Pause the tide" }).click();
-  await expect(page.getByRole("button", { name: "Play the tide" })).toBeVisible();
-});
-test("scrolling home walks from low tide to night", async ({ page }) => {
-  await calm(page);
-  await page.goto("/");
-  const to = (name: string) => page.getByRole("heading", { name }).evaluate((e) => { const s = e.closest<HTMLElement>("[data-step]")!; scrollTo(0, s.offsetTop + s.offsetHeight / 2 - innerHeight / 2); });
-  await to("Twice a day, a road comes up out of the sea");
-  await expect(page.getByText("The road is open")).toBeVisible();
-  await to("Then the water closes behind you");
-  await expect(page.getByText("The road is covered", { exact: true })).toBeVisible();
-  await to("By then the lights are on");
-  await expect(slider(page)).toHaveValue("1290");
-});
-test("a label on the island opens its room, and the room appears", async ({ page }) => {
-  await page.goto("/rooms");
-  await live(page);
-  const pin = page.getByRole("list", { name: "Rooms on the island" }).getByRole("link", { name: "Lamp Room" });
-  await expect(page.locator(".pin[data-on=true]")).toHaveCount(4, { timeout: 20_000 });
+  await page.goto("/island");
+  await live(page, "island");
+  const pin = page.getByRole("button", { name: "The bathing huts" });
+  await expect(pin).toHaveAttribute("data-on", "true");
   await pin.click();
-  await expect(page).toHaveURL(/\/rooms\/lamp$/);
-  await expect(page.locator(".room")).toHaveAttribute("data-in", "true", { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Four huts on long legs" }).first()).toBeVisible();
+  await expect(page.getByRole("slider", { name: "Water in the tray" })).toHaveValue("88");
 });
-test("dinner follows the tide", async ({ page }) => {
+test("the lamp finds each dish", async ({ page }) => {
   await calm(page);
   await page.goto("/table");
-  await page.getByRole("button", { name: "Low tide" }).click();
-  await expect(page.getByRole("heading", { name: "Low-tide supper" })).toBeVisible();
-  await page.getByRole("button", { name: "High tide" }).click();
-  await expect(page.getByRole("heading", { name: "Two grilled mackerel" })).toBeVisible();
+  await live(page, "table");
+  await page.getByRole("button", { name: "Two grilled mackerel" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Two grilled mackerel" })).toBeVisible();
+});
+test("the road opens and closes over one evening", async ({ page }) => {
+  await calm(page);
+  await page.goto("/getting-here");
+  const s = page.getByRole("slider", { name: "Time tonight" }), said = new Set<string>();
+  for (const m of [840, 960, 1080, 1200, 1320, 1440, 1560]) { await s.fill(String(m)); await expect(s).toHaveValue(String(m)); said.add((await page.getByRole("heading", { level: 1 }).textContent())!); }
+  expect([...said].sort()).toEqual(["The road is open", "The sea has the road"]);
 });
 test("a stay can be booked from start to finish", async ({ page }) => {
   await calm(page);
@@ -93,6 +113,7 @@ test("the menu works on a phone", async ({ page, isMobile }) => {
 test("without WebGL the page still works, with a still picture", async ({ page }) => {
   await page.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, t: string, ...a: unknown[]) { return t === "webgl2" ? null : (g as (...x: unknown[]) => unknown).call(this, t, ...a); } as typeof g; });
   await page.goto("/rooms/causeway");
+  await expect(page.locator("[data-stage]")).toHaveAttribute("data-still", "true");
   await expect(page.getByRole("heading", { name: "Causeway Room" })).toBeVisible();
-  await expect(page.locator(".room")).toHaveAttribute("data-in", "true", { timeout: 5_000 });
+  await expect.poll(() => page.locator(".still img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
 });

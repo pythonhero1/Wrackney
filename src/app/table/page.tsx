@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Backdrop } from "@/components/Backdrop";
 import { Footer } from "@/components/Footer";
-import { Menus } from "@/components/Menus";
-import { Panel } from "@/components/Panel";
-import { Rise } from "@/components/Rise";
-import { Scene } from "@/components/Scene";
-export const metadata: Metadata = { title: "Table", description: "Two menus, one for low tide and one for high tide. Move the clock and the plate changes." };
+import { SupperTable } from "@/components/SupperTable";
+import { menus } from "@/data/menu";
+export const metadata: Metadata = { title: "Table", description: "One long table and two menus. Low tide brings mussels and beach greens, high tide brings mackerel and crab." };
 export default function Table() {
   return (
     <>
-      <Scene view="door" hour={1175} />
-      <section className="wrap flex min-h-[72svh] flex-col justify-end pb-[5svh] !max-w-none text-white"><h1 className="max-w-[9em] text-[clamp(2.3rem,5.4vw,5.4rem)] [text-shadow:0_2px_40px_#04222c,0_0_12px_#04222c99]"><Rise text="The sea writes the menu" /></h1></section>
-      <Panel><Menus />
-        <section className="bg-sea text-white"><div className="wrap grid gap-10 py-[clamp(56px,7vw,100px)] min-[860px]:grid-cols-3">{[["One table", "Everyone eats together, at a table made from the old pier. Twenty-two seats, no reservations needed for guests."], ["One sitting", "Supper starts at 7:30 pm. If the tide is late, so are we."], ["Tell us first", "We cook around allergies and dislikes. Add them when you book, or shout up the stairs."]].map(([h, t]) => <div key={h} className="arrive"><h2 className="text-[1.9rem]">{h}</h2><p className="mt-3">{t}</p></div>)}</div></section>
-        <section className="wrap flex flex-wrap items-center justify-between gap-6 py-[clamp(48px,6vw,88px)]"><h2 className="title">Stay for supper</h2><Link href="/book" className="btn btn-yel">Book a stay</Link></section>
-      </Panel>
+      <Backdrop scene="table" />
+      <SupperTable />
+      <section data-cover className="cover grid min-[900px]:grid-cols-2">{(["low", "high"] as const).map((k) => { const m = menus[k]; return (
+        <div key={k} className={`px-[max(4vw,20px)] py-[clamp(64px,8vw,130px)] ${k === "low" ? "bg-lamp text-ink" : "bg-sea"}`}><h2 className="huge">{m.title}</h2><p className="lead mt-5 max-w-[22em]">{m.why}</p><ul className="mt-12">{m.dishes.map((d) => <li key={d.name} className="border-t-2 border-current/30 py-5"><h3 className="text-[1.6rem]">{d.name}</h3><p className="mt-1">{d.note}</p></li>)}</ul></div>); })}</section>
+      <section className="cover bg-night"><div className="wrap flex flex-wrap items-end justify-between gap-8 py-[clamp(56px,7vw,110px)]"><p className="big max-w-[13em]">£42 for four courses, at half past seven. The tide picks the menu.</p><Link href="/book" className="btn btn-lamp">Book a stay</Link></div></section>
       <Footer />
     </>
   );

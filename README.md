@@ -1,54 +1,58 @@
 # Wrackney, a concept hotel on a tidal island
 
-**A hotel the sea lets you into.** Twice a day a road comes up out of the water. Everything on this site, from the view to the dinner menu to the booking form, follows the tide.
+**The sea comes up to your window.** Twice a day the only road to this hotel goes under water. You pull the tide up the glass yourself, and the room changes from sunset to deep green night.
 
 > **This is a concept project.** The hotel, the island, the tide times and the prices are made up, and no booking is real. Designed and built by [Oderinde Stephen](https://oderindestephen.com) as a portfolio piece.
 
-![The Wrackney home page at morning, dusk and night: a small green island with a white hotel and a lighthouse, and a road that the sea covers](docs/home.webp)
+**Live site:** [wrackney.vercel.app](https://wrackney.vercel.app)
 
-## The idea
-
-Hotel sites usually ask for dates first and tell you about the place later. Wrackney has one rule no guest can change: you can only arrive when the sea is low. So the tide became the main control. One 3D island sits behind every page and never reloads. You move the time, and the water, the light and the words all follow.
+![A lamplit room with a stone bath. Through its arched window the word Wrackney stands half under the sea, and a seal swims past](docs/home.webp)
 
 ## What you can do
 
-- **Walk to the island by scrolling.** The road is dry at noon, the water closes behind you at sunset, and the hotel lights are on when you reach the door.
-- **Move the tide** with the clock at the bottom of every page. Drag it, use the arrow keys, or press play.
-- **Fly between pages.** Links don't cut to a new picture. The camera leaves one place and travels to the next.
-- **Choose a room by its window.** Labels are pinned to the real buildings. Pick one and you fly in through the glass. The sea outside stays live, and the room changes from day to night.
-- **Visit four places**, each at the right tide: the pool at low water, the huts and the boat at high water, the lighthouse after dark.
-- **Watch dinner change.** High-tide supper rises over the low-tide plate like water.
-- **Book around the sea.** Every day in the calendar shows when the road is dry. The form tells you when to cross, adds up the stay, and ends with a crossing ticket.
-- **Take the island apart** on the "How it was made" page.
-- **Listen to the sea**, if you want to. The sound is made in the browser and is off until you ask.
+- **Pull the sea up the window.** Drag the handle, scroll, or use the arrow keys. The light in the room follows the water.
+- **Switch the lamps off** and sit in the dark under the sea.
+- **Walk through four rooms.** Choose a name. The lamps go down, and come up again in the next room.
+- **Swing a lamp around the island.** It is carved in stone on a table. The slider fills the tray with real-looking water.
+- **Find supper by lamplight.** One lamp hangs over a dark table and shows you each dish.
+- **Watch the road go under.** Move through tonight, hour by hour, with today's tide.
+- **Book around the tide.** Every day in the calendar shows when the road is dry. The room you choose stays beside the form, with the sea at the height it will be when you arrive.
+- **Take the light apart** on the "How it was made" page.
+- **Listen to the sea.** The sound is made in the browser, off until you ask, and it goes dull as the water covers the window.
 
-| Choose a window | Through the window |
+| High tide, lamps off | Choose a window |
 | --- | --- |
-| ![The island at dusk with labels pinned to four rooms](docs/rooms.webp) | ![The Pool Room, with the live sea behind two arched windows](docs/room.webp) |
-| **Dinner follows the tide** | **Book around the sea** |
-| ![The table page, with one plate rising over another](docs/table.webp) | ![The booking calendar, with a tide bar on every day](docs/book.webp) |
+| ![The same room in the dark, lit only by green water](docs/dark.webp) | ![The Pool Room: green tiles, two arches and the sea half way up](docs/rooms.webp) |
+| **The Net Loft** | **The island on a table** |
+| ![A loft with one round window and a rope nest](docs/loft.webp) | ![A stone model of the island in a tray of water, lit from one side](docs/island.webp) |
+| **Supper, by one lamp** | **Book around the sea** |
+| ![A dark table with mussels and mackerel under one lamp](docs/table.webp) | ![The booking calendar beside the Lamp Room](docs/book.webp) |
+| **The road at six** | **The road at one in the morning** |
+| ![A stone road at sunset leading to a lit hotel](docs/road.webp) | ![The same road under water, with a lighthouse beam and a moon](docs/night.webp) |
 
-![Four phone screens: the home page, the crossing, a room and the booking form](docs/mobile.webp)
+![Four phone screens: the first room, the Causeway Room, the island and the road](docs/mobile.webp)
 
 ## How it works
 
-**The island.** It was modelled in Python and rendered in Blender from thirteen places, by day and by night. For each picture Blender also saved how high and how far away every point is. `src/lib/world.ts` uses the distances to rebuild each picture as a solid surface, so the camera can leave it and fly into the next. At rest you see the rendered picture itself.
+**Every light is its own picture.** The scenes were modelled in Python and rendered in Blender, once for each lamp, candle and strip of window. The browser adds those pictures together, so switching a lamp off takes its light off the walls.
 
-**The sea.** No picture contains any water. For every pixel, `src/lib/shaders.ts` checks if the ground is lower than the sea. If it is, it adds water of that depth, with waves, foam, reflections and the shadow of the boat. The sky, the stars and the lighthouse beam are drawn there too.
+**The sea is live.** Nothing outside the windows was rendered beforehand. `src/engine/window.ts` works out the sky, waves, fish and seal for every point of the glass. The colour of the water then lights the room.
 
-**The tide.** `src/lib/tide.ts` is one short set of functions based on the real 12 hour 25 minute rhythm. The sea, the menu, the calendar and the tide table all call it, so they can't disagree.
+**One stage.** A single WebGL canvas sits behind every page and never reloads. `src/engine/engine.ts` loads a scene, fades it through darkness and eases every change.
 
-**The rooms.** The window glass is transparent, so the live sea shows through.
+**Three more scenes.** The island (`tray.ts`) and the road (`road.ts`) also saved the height of every point, so water knows where the ground is. The table (`table.ts`) was lit from twelve places and blends between them.
+
+**One tide.** `src/lib/tide.ts` follows the real rhythm of 12 hours 25 minutes. The road, the calendar and the tide table all use it, so they can't disagree.
 
 There is no 3D library and no animation library.
 
 ## Speed and access
 
-- Every page is static. Words and a still picture come first, and the 3D starts when the browser is free.
-- Phones get smaller pictures. If a device struggles, the sea lowers its own resolution. It stops drawing when the page covers it.
-- With reduced motion turned on, the camera cuts instead of flying and the water stands still.
+- Every page is static. Words and a still picture come first, then the live scene fades in over it.
+- Phones get their own framing and smaller pictures. If a device struggles, the scene lowers its detail. It rests when you scroll past it.
+- With reduced motion on, the water stands still and changes are instant.
 - Without WebGL 2, each page keeps its still picture and everything else works.
-- The tide clock, calendar and form work with a keyboard and a screen reader. Every page is checked with axe on desktop and phone sizes.
+- Everything works from the keyboard. Every page is checked with axe on desktop and phone sizes.
 
 ## Built with
 
