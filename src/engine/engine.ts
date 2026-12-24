@@ -1,7 +1,7 @@
 // Draws the scene behind the page. The room was rendered once for every light in it; the shaders add those pictures
 // back together and fill in what is alive: the sea, the sky, the fish and the lamps.
 import data from "@/data/scenes.json";
-import { VERT } from "./common";
+import { CHECK, VERT } from "./common";
 import { ROAD } from "./road";
 import { eased, frames, HIGH, LOW, mouse, status, want, type SceneId } from "./state";
 import { TABLE } from "./table";
@@ -45,15 +45,16 @@ export function start(canvas: HTMLCanvasElement): () => void {
   let sign: WebGLTexture | null = null;
 
   function program(kind: Kind): Prog {
-    const had = progs[kind];
-    if (had) return had;
+    return (progs[kind] ??= link(kind, FRAG[kind]));
+  }
+  function link(kind: string, frag: string): Prog {
     const p = g.createProgram()!;
-    for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG[kind]]] as const) { const s = g.createShader(type)!; g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(`${kind}: ${g.getShaderInfoLog(s)}`); }
+    for (const [type, src] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, frag]] as const) { const s = g.createShader(type)!; g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) throw new Error(`${kind}: ${g.getShaderInfoLog(s)}`); }
     g.linkProgram(p);
     if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) ?? "link");
     const u: Prog["u"] = {}, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < n; i++) { const name = g.getActiveUniform(p, i)!.name; u[name.replace("[0]", "")] = g.getUniformLocation(p, name); }
-    return (progs[kind] = { p, u });
+    return { p, u };
   }
   const texture = () => { const t = g.createTexture()!; g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; };
   /** The hotel's name, standing in the sea outside the first window. */
@@ -67,24 +68,58 @@ export function start(canvas: HTMLCanvasElement): () => void {
   }
   writeSign(); void document.fonts.ready.then(() => { if (!dead) writeSign(); });
 
+  /** Only the scene on show, the one on its way and one more stay on the graphics card. */
+  function tidy(key: string) {
+    for (const old of [...sets.keys()]) {
+      if (sets.size <= 2) break;
+      if (old === key || old === now?.key || old === next_?.key || old === asked) continue;
+      const job = sets.get(old)!; sets.delete(old); void job.then((s) => g.deleteTexture(s.tex), () => {});
+    }
+  }
+  /** Reads the finished sheet back at a small size. A card that ran out of memory leaves it black without saying so. */
+  function arrived(tex: WebGLTexture, cols: number, seen: boolean[]) {
+    const W = cols * 32, H = 96, px = new Uint8Array(W * H * 4), out = texture(), fb = g.createFramebuffer();
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+    g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, out, 0);
+    const { p, u } = check(); g.useProgram(p); g.viewport(0, 0, W, H); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, tex); g.uniform1i(u.T, 0); g.uniform2f(u.res, W, H);
+    g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, px);
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.deleteFramebuffer(fb); g.deleteTexture(out);
+    const lit = seen.map(() => false);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4] > 3) lit[Math.floor(y / 32) * cols + Math.floor(x / 32)] = true;
+    return g.getError() === g.NO_ERROR && seen.every((v, n) => !v || lit[n]);
+  }
+  let checker: Prog | null = null;
+  const check = () => (checker ??= link("check", CHECK));
+
   function load(id: SceneId, shape: "w" | "t") {
     const key = `${id}-${shape}`, had = sets.get(key);
-    if (had) return had;
+    if (had) { sets.delete(key); sets.set(key, had); return had; }
     const job = (async (): Promise<Loaded> => {
       const shot = (data as unknown as Record<string, Shot>)[key], kind = kindOf(id), names = LAYERS[kind], cols = names.length > 9 ? 4 : 3;
       const pics = await Promise.all(names.map(async (n) => { const i = new Image(); i.src = `/scenes/${key}/${n}.webp`; await i.decode(); return i; }));
       if (dead) throw new Error("stopped");
-      const [w0, h0] = shot.size, k = Math.min(1, maxTex / (w0 * cols), maxTex / (h0 * 3)), w = Math.floor(w0 * k), h = Math.floor(h0 * k), tex = texture();
-      g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w * cols, h * 3, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-      let small: CanvasRenderingContext2D | null = null;
-      if (k < 1) { const c = document.createElement("canvas"); c.width = w; c.height = h; small = c.getContext("2d"); }
-      pics.forEach((p, n) => { small?.drawImage(p, 0, 0, w, h); g.bindTexture(g.TEXTURE_2D, tex); g.texSubImage2D(g.TEXTURE_2D, 0, (n % cols) * w, Math.floor(n / cols) * h, g.RGBA, g.UNSIGNED_BYTE, small ? small.canvas : p); });
+      const [w0, h0] = shot.size, most = Math.min(1, maxTex / (w0 * cols), maxTex / (h0 * 3)), c = document.createElement("canvas"), pen = c.getContext("2d", { willReadFrequently: true });
+      if (!pen) throw new Error("no canvas");
+      // Which pictures have something in them, so an empty one can be told from a dark one.
+      c.width = c.height = 32; const seen = pics.map((p) => { pen.drawImage(p, 0, 0, 32, 32); return pen.getImageData(0, 0, 32, 32).data.some((v, n) => n % 4 === 0 && v > 24); });
+      let tex: WebGLTexture | null = null;
+      for (const part of [1, 0.6, 0.35]) {
+        tidy(key); while (g.getError() !== g.NO_ERROR);
+        const k = most * part, w = Math.floor(w0 * k), h = Math.floor(h0 * k), t = texture();
+        g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w * cols, h * 3, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+        if (k < 1) { c.width = w; c.height = h; }
+        pics.forEach((p, n) => { if (k < 1) pen.drawImage(p, 0, 0, w, h); g.texSubImage2D(g.TEXTURE_2D, 0, (n % cols) * w, Math.floor(n / cols) * h, g.RGBA, g.UNSIGNED_BYTE, k < 1 ? c : p); });
+        if (g.getError() === g.NO_ERROR && arrived(t, cols, seen)) { tex = t; break; }
+        g.deleteTexture(t);
+        for (const old of [...sets.keys()]) if (old !== key && old !== now?.key) { const j = sets.get(old)!; sets.delete(old); void j.then((s) => g.deleteTexture(s.tex), () => {}); }
+      }
+      if (!tex) throw new Error("no room on the graphics card");
       const f = unit(shot.to.map((v, i) => v - shot.loc[i])), ax = unit(cross(f, [0, 0, 1])), ay = cross(ax, f), asp = w0 / h0, tx = shot.tx, ty = tx / asp;
       const put = (q: readonly number[]): V3 => { const v = q.map((a, i) => a - shot.loc[i]), z = dot(v, f); return [(dot(v, ax) / z / tx) * 0.5 + 0.5, 0.5 - (dot(v, ay) / z / ty) * 0.5, z]; };
       return { key, id, shape, shot, tex, asp, kind, put, X: ax.map((v) => v * tx) as V3, Y: ay.map((v) => v * ty) as V3, Z: f.map((v) => -v) as V3 };
     })();
     sets.set(key, job);
-    void job.then(() => { while (sets.size > 5) { const old = [...sets.keys()].find((k) => k !== key && k !== now?.key && k !== asked); if (!old) break; void sets.get(old)!.then((s) => g.deleteTexture(s.tex)); sets.delete(old); } }, () => sets.delete(key));
+    job.catch(() => { if (sets.get(key) === job) sets.delete(key); });
     return job;
   }
 
@@ -101,7 +136,7 @@ export function start(canvas: HTMLCanvasElement): () => void {
 
   function frame(cw: number, ch: number, gap: number, dt: number, still: boolean) {
     const shape = want.scene !== "table" && cw / ch < 0.85 ? "t" : "w", key = `${want.scene}-${shape}`;
-    if (key !== asked) { asked = key; load(want.scene, shape).then((s) => { if (asked === key) { if (now && now.id === s.id) now = s; else next_ = s; } }, () => {}); }
+    if (key !== asked) { if (tried !== key) { tried = key; fails = 0; canvas.parentElement?.removeAttribute("data-hidden"); } asked = key; load(want.scene, shape).then((s) => { if (asked === key && sets.has(key)) { if (now && now.id === s.id) now = s; else next_ = s; } }, () => { if (dead || asked !== key) return; if (++fails < 3) window.setTimeout(() => { if (asked === key) asked = ""; }, 700 * fails); else canvas.parentElement?.setAttribute("data-hidden", "true"); }); }
     // Lamps go down, the scene changes in the dark, lamps come up.
     const leaving = !!now && now.id !== want.scene;
     if (still) { if (next_ && next_.key === asked) { now = next_; next_ = null; } fade = now ? 1 : 0; }
@@ -116,7 +151,7 @@ export function start(canvas: HTMLCanvasElement): () => void {
     if (!still) { clock += Math.min(0.05, dt); mx += (mouse.x - mx) * k(3); my += (mouse.y - my) * k(3); } else { mx = my = vel = 0; }
     if (!still) vel += ((L - prev) / Math.max(dt, 0.008) - vel) * 0.12; prev = L;
 
-    const A = cw / ch, room = ROOM[s.id], keep = s.kind === "table" ? [0.5 + (E.at[0] / 2.25) * 0.42, 0.5] : s.kind === "window" ? (s.shape === "t" ? [s.id === "home" ? 0.62 : 0.5, 0.42] : room.keep) : s.kind === "road" ? [0.5, 0.5] : [0.5, 0.55];
+    const A = cw / ch, room = ROOM[s.id], keep = s.kind === "table" ? [0.5 + (E.at[0] / 2.25) * 0.42, 0.5] : s.kind === "window" ? (s.shape === "t" ? [s.id === "home" ? 0.62 : 0.5, 0.42] : room.keep) : s.kind === "road" ? [0.5, 0.5] : [0.5, s.shape === "w" ? 0 : 0.55];
     let cx = 1, cy = 1; if (A > s.asp) cy = s.asp / A; else cx = A / s.asp; const zoom = s.kind === "window" ? 1.035 : 1.02; cx /= zoom; cy /= zoom;
     const ox = (1 - cx) * keep[0] + (s.kind === "window" ? mx * 0.007 : s.kind === "island" && s.shape === "w" ? -0.065 : 0), oy = (1 - cy) * keep[1] + (s.kind === "window" ? my * 0.005 : 0);
     const put = (p: readonly number[]): [number, number] => { const q = s.put(p); return [((q[0] - ox) / cx) * cw, ((q[1] - oy) / cy) * ch]; };
@@ -178,7 +213,7 @@ export function start(canvas: HTMLCanvasElement): () => void {
     if (gap - rest > 26) slow++;
     if (++count % 30 === 0) { if (slow > 18) { if (scale > 0.42) scale = Math.max(0.38, scale * (gap > 90 ? 0.6 : 0.82)); else if (gap - rest > 90) rest = Math.min(500, rest + 150); } slow = 0; }
   }
-  let mx = 0, my = 0, next_: Loaded | null = null;
+  let mx = 0, my = 0, fails = 0, tried = "", next_: Loaded | null = null;
   const lost = (e: Event) => { e.preventDefault(); stop(); status.broken = true; };
   canvas.addEventListener("webglcontextlost", lost);
   function stop() { dead = true; cancelAnimationFrame(raf); clearTimeout(timer); status.live = false; canvas.parentElement?.removeAttribute("data-live"); }

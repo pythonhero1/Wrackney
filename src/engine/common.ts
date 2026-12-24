@@ -1,12 +1,16 @@
 // Pieces every scene shares: noise, the evening sky, and the pictures that hold one light each.
 export const VERT = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+/** Shrinks a sheet of pictures so the engine can see that they arrived. */
+export const CHECK = `#version 300 es
+precision highp float;out vec4 o;uniform sampler2D T;uniform vec2 res;
+void main(){vec2 u=gl_FragCoord.xy/res,e=1./res;float m=0.;for(int y=0;y<6;y++)for(int x=0;x<6;x++)m=max(m,textureLod(T,u+(vec2(x,y)-2.5)/6.*e,0.).r);o=vec4(m,0,0,1);}`;
 export const HEAD = `#version 300 es
 precision highp float;out vec4 o;
 uniform sampler2D T,S;uniform vec2 res,tile,crop,offs;uniform vec3 C,X,Y,Z;uniform vec2 mouse;uniform float t,L,night,tall,fade,mx[12];uniform int cols;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return s;}
+float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.62,1.22,-1.22,1.62)*p+vec2(17.1,9.2);a*=.5;}return s;}
 vec4 raw(int i,vec2 u){vec2 e=.75/(vec2(textureSize(T,0))*tile);u=clamp(u,e,1.-e);return texture(T,(vec2(i%cols,i/cols)+u)*tile);}
 vec3 lay(int i,vec2 u){return pow(raw(i,u).rgb,vec3(2.4))*mx[i];}
 float caus(vec2 p){float a=vn(p*2.1+vec2(t*.33,t*.21)),b=vn(p*2.3+vec2(-t*.27,t*.3)+4.);return pow(1.-abs(a-b),12.);}
