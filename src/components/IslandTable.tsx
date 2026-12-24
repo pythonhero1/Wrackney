@@ -19,6 +19,7 @@ export function IslandTable() {
     return () => { frames.delete(f); el.removeEventListener("pointermove", swing); el.removeEventListener("pointerdown", down); removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
   }, []);
   const go = (id: string) => { const p = places.find((q) => q.id === id)!; setPick(id); sea.swing(p.lamp); sea.set(fromCent(p.tide)); };
+  useEffect(() => { const f = (e: Event) => go((e as CustomEvent<string>).detail); addEventListener("place", f); return () => removeEventListener("place", f); }, []);
   return (
     <section ref={area} data-scene-area className="relative h-svh min-h-[640px] touch-pan-y overflow-hidden">
       <ul aria-label="Places on the island">{places.map((p) => <li key={p.id}><button type="button" data-pin data-quiet className="pin" aria-pressed={pick === p.id} onClick={() => go(p.id)}><i aria-hidden="true" /><span>{p.name}</span></button></li>)}</ul>

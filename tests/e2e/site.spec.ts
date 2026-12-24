@@ -57,6 +57,34 @@ test("places on the model light up and set the tide", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Four huts on long legs" }).first()).toBeVisible();
   await expect(page.getByRole("slider", { name: "Water in the tray" })).toHaveValue("88");
 });
+test("a close-up can be found on the model", async ({ page }) => {
+  await calm(page);
+  await page.goto("/island");
+  await live(page, "island");
+  await page.getByRole("article").nth(4).getByRole("button", { name: "Find it on the model" }).click();
+  await expect(page.getByRole("slider", { name: "Water in the tray" })).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(await page.getByRole("article").nth(4).getByRole("heading").textContent() ?? "");
+});
+test("one sea comes up all four windows", async ({ page }) => {
+  await page.goto("/rooms");
+  const s = page.locator("section", { has: page.getByRole("heading", { name: "One evening, four windows" }) });
+  const to = (p: number) => s.evaluate((e, k) => { const r = e.getBoundingClientRect(); scrollTo({ top: r.top + scrollY + (r.height - innerHeight) * k, behavior: "instant" }); }, p);
+  const rise = () => s.evaluate((e) => Number(e.style.getPropertyValue("--rise")));
+  await to(0); await expect.poll(rise).toBe(0);
+  await to(1); await expect.poll(rise).toBe(1);
+  await expect(s.getByRole("link")).toHaveCount(4);
+});
+for (const still of [false, true]) test(`the crossing can be travelled ${still ? "by hand when motion is reduced" : "by scrolling"}`, async ({ page }) => {
+  if (still) await calm(page);
+  await page.goto("/getting-here");
+  const view = page.getByRole("region", { name: "How to cross" });
+  await view.scrollIntoViewIfNeeded();
+  if (still) await view.evaluate((e) => { e.scrollLeft = e.scrollWidth; });
+  else await page.locator(".journey").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().bottom + scrollY - innerHeight, behavior: "instant" }));
+  await expect.poll(() => page.locator(".journey-strip").evaluate((e) => Number(e.style.getPropertyValue("--wet")))).toBe(1);
+  await page.getByRole("link", { name: "Book a stay" }).last().focus();
+  await expect(page.getByRole("heading", { name: "Missed it?" })).toBeAttached();
+});
 test("the lamp finds each dish", async ({ page }) => {
   await calm(page);
   await page.goto("/table");

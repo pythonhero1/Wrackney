@@ -100,6 +100,42 @@ a:hover .window .dusk, a:focus-visible .window .dusk { opacity: 1; } a:hover .wi
 .strip > * { flex: 0 0 min(78vw, 400px); scroll-snap-align: center; }
 @media (min-width: 1100px) { .strip > * { flex: 1 1 0; } }
 
+/* ---------- close-ups that rise over each other with a wave for an edge */
+.rise, .rise-in { --edge: url(/edge.svg); -webkit-mask: var(--edge) repeat-x 0 0 / 720px 44px, linear-gradient(#000 0 0) no-repeat 0 43px / 100% 100%; mask: var(--edge) repeat-x 0 0 / 720px 44px, linear-gradient(#000 0 0) no-repeat 0 43px / 100% 100%; }
+.rise { background: linear-gradient(var(--color-foam), #a9dcc000 60px), var(--color-night); }
+.rise-in { position: absolute; inset: 4px 0 0; overflow: hidden; background: var(--color-night); }
+.porthole { position: relative; flex: none; width: 74px; height: 74px; border-radius: 50%; border: 4px solid var(--color-lamp); overflow: hidden; background: #0d0705; }
+.porthole i { position: absolute; inset: auto 0 0; background: linear-gradient(var(--color-foam) 3px, #1d8a86 3px, var(--color-sea)); }
+
+/* ---------- four windows on one sea */
+.four { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.four li { flex: 1 1 0; min-width: 0; transition: flex-grow 0.8s var(--ease-tide); }
+.four a { position: relative; display: block; height: 100%; overflow: hidden; }
+.four a:focus-visible { outline-offset: -5px; }
+.flood { position: absolute; inset: 0; -webkit-mask: url(/edge.svg) repeat-x calc(var(--n) * -170px + var(--rise, 0) * 300px) var(--top) / 720px 44px, linear-gradient(#000 0 0) no-repeat 0 calc(var(--top) + 43px) / 100% 100%; mask: url(/edge.svg) repeat-x calc(var(--n) * -170px + var(--rise, 0) * 300px) var(--top) / 720px 44px, linear-gradient(#000 0 0) no-repeat 0 calc(var(--top) + 43px) / 100% 100%; --top: calc((1 - var(--rise, 0)) * 84svh - 44px); }
+.four-text { position: absolute; inset: auto 0 0; padding: 90px clamp(14px, 1.8vw, 30px) clamp(16px, 3.4vh, 34px); background: linear-gradient(#0d070500, #0d0705e6 62%); }
+@media (hover: hover) and (min-width: 861px) { .four li:hover, .four li:focus-within { flex-grow: 1.55; } }
+@media (max-width: 860px) { .four { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; } .flood { --top: calc((1 - var(--rise, 0)) * 41svh - 44px); } }
+
+/* ---------- the way over, in one long picture */
+.journey { --h: max(100svh, 560px); --w: calc((var(--h) - var(--head)) * 4.4); height: calc(var(--w) - 100vw + var(--h)); }
+.journey-view { position: sticky; top: 0; height: var(--h); overflow: hidden; }
+.journey-strip { position: relative; top: var(--head); width: var(--w); height: calc(100% - var(--head)); will-change: translate; }
+.journey-strip img { max-width: none; }
+.journey ol li { position: absolute; left: var(--at); top: 3.4vh; width: min(82vw, calc(var(--w) * 0.125)); text-shadow: 0 1px 16px #0d0705cc, 0 0 4px #0d070599; }
+.journey ol .btn { text-shadow: none; }
+@media (max-width: 860px) { .journey ol li:first-child { left: 20px; } }
+.journey ol li:last-child { opacity: var(--wet, 0); }
+.walker { position: absolute; left: calc(27% + var(--walk, 0) * 41%); top: 76.5%; width: 12px; height: 16px; margin: -8px -6px; border-radius: 50%; background: #fff1d0; box-shadow: 0 0 12px 4px #ffb454, 0 0 60px 26px #ffb45488, 0 0 130px 60px #ff8a2a33; }
+.beam { position: absolute; left: 93.1%; top: 3.6%; width: 62%; height: 60%; margin-left: -62%; translate: 0 -50%; transform-origin: 100% 50%; filter: blur(7px); opacity: calc(0.15 + var(--wet, 0) * 0.6); background: linear-gradient(270deg, #ffdba4cc, #ffdba400 88%); -webkit-mask: conic-gradient(from 263deg at 100% 50%, #0000, #000 7deg, #0000 14deg); mask: conic-gradient(from 263deg at 100% 50%, #0000, #000 7deg, #0000 14deg); animation: sweep 9s ease-in-out infinite alternate; }
+@keyframes sweep { from { scale: 1 0.7; rotate: -5deg; } to { scale: 0.15 1; rotate: 3deg; } }
+
+/* ---------- one room, light by light */
+.sum { display: flex; gap: 18px; margin-top: clamp(36px, 5vw, 70px); padding-inline: max(4vw, 20px); overflow-x: auto; scrollbar-width: none; }
+.sum li { flex: 1 0 min(70vw, 200px); } .sum li:not(:last-child) img { filter: brightness(2.6); } .sum li:last-child { flex-grow: 1.7; }
+.sum img { width: 100%; height: clamp(200px, 25vw, 400px); object-fit: cover; border-radius: 10px; }
+.sum p { margin-top: 12px; font-family: var(--font-serif); font-size: clamp(1.2rem, 1.7vw, 1.6rem); }
+
 /* the last thing on each page: the name going under */
 .sink { position: relative; overflow: hidden; }
 .sink p { font-family: var(--font-serif); font-size: 20.4vw; line-height: 0.9; letter-spacing: -0.035em; text-align: center; white-space: nowrap; margin-bottom: -0.05em; }
@@ -122,4 +158,5 @@ dialog::backdrop { background: #0009; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto !important; }
+  .journey { height: var(--h); } .journey-view { overflow-x: auto; }
 }
