@@ -29,7 +29,7 @@ export default async function RoomPage({ params }: Props) {
           <dl className="grid content-start">{[["Window", r.window], ["Bed", r.bed], ["Sleeps", String(r.sleeps)], ["Size", r.size], ["Price", `${pounds(r.price)} a night, with breakfast`]].map(([k, v]) => <div key={k} className="grid grid-cols-[6rem_1fr] gap-4 border-t border-cream/30 py-4"><dt className="text-dim">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
         </div>
       </section>
-      <Link href={`/rooms/${next.slug}`} className="cover group block h-[78svh] min-h-[440px] overflow-hidden bg-night"><Image src={`/posters/${next.slug}-w.webp`} alt="" fill sizes="100vw" className="object-cover object-[50%_40%] transition-[scale] duration-1000 ease-tide group-hover:scale-[1.03]" /><span className="absolute inset-0 bg-linear-to-t from-night/90 to-night/0" /><span className="wrap absolute inset-x-0 bottom-10"><span className="font-semibold">{r.next}</span><span className="huge mt-1 block">{next.name}</span></span></Link>
+      <Link href={`/rooms/${next.slug}`} className="cover group block h-[78svh] min-h-[440px] overflow-hidden bg-night"><Image src={`/posters/${next.slug}-w.webp`} alt="" fill sizes="(max-width: 760px) 340vw, 100vw" className="object-cover object-[50%_40%] transition-[scale] duration-1000 ease-tide group-hover:scale-[1.03]" /><span className="absolute inset-0 bg-linear-to-t from-night/90 to-night/0" /><span className="wrap absolute inset-x-0 bottom-10"><span className="font-semibold">{r.next}</span><span className="huge mt-1 block">{next.name}</span></span></Link>
       <Footer />
     </>
   );

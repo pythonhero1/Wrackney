@@ -7,7 +7,7 @@ export function IslandTable() {
   const area = useRef<HTMLElement>(null), [pick, setPick] = useState<string | null>(null), cent = useSea(), place = places.find((p) => p.id === pick);
   useEffect(() => {
     const el = area.current!, pins = [...el.querySelectorAll<HTMLElement>("[data-pin]")];
-    const f = (v: Frame) => pins.forEach((b, i) => { const [x, y] = v.put(places[i].at); b.style.translate = `${x}px ${y}px`; b.dataset.on = "true"; });
+    const f = (v: Frame) => pins.forEach((b, i) => { const [x0, y] = v.put(places[i].at), x = Math.max(24, x0), w = b.offsetWidth, flip = x + w - 22 > el.clientWidth - 6; b.toggleAttribute("data-flip", flip); b.style.translate = `${flip ? x - w + 44 : x}px ${y}px`; b.dataset.on = "true"; });
     let x0 = 0, a0 = 0, drag = false;
     const swing = (e: PointerEvent) => {
       if (e.pointerType === "mouse") { if ((e.target as HTMLElement).closest("[data-quiet]")) return; const r = el.getBoundingClientRect(), a = Math.atan2(-(e.clientY - r.top - r.height * 0.52) * 1.6, e.clientX - r.left - r.width / 2); sea.swing(((a / (Math.PI * 2)) * 8 + 8) % 8); }
