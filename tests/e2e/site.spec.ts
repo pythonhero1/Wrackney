@@ -145,3 +145,11 @@ test("without WebGL the page still works, with a still picture", async ({ page }
   await expect(page.getByRole("heading", { name: "Causeway Room" })).toBeVisible();
   await expect.poll(() => page.locator(".still img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
 });
+
+test("nothing jumps while the booking page loads", async ({ page }) => {
+  await page.addInitScript(() => { const w = window as unknown as { moved: number }; w.moved = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { w.moved += (e as unknown as { value: number }).value; })).observe({ type: "layout-shift", buffered: true }); });
+  await page.goto("/book");
+  await expect(page.getByRole("button", { name: "Next month" })).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.05);
+});

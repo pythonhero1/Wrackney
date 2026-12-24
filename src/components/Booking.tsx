@@ -45,9 +45,13 @@ function Ticket({ stay, name }: { stay: Stay; name: string }) {
   );
 }
 
+const shell = "cover beside bg-night px-[max(4vw,20px)] pb-24 pt-10 max-[1059px]:mt-[58svh] min-[1060px]:pt-[calc(var(--head)+3vh)]";
+const title = <h1 className="huge mb-10 max-w-[8em]">Book around the sea</h1>;
+/** Sits exactly where the form will be, so nothing moves when it arrives. */
+export const Waiting = () => <div className={`${shell} min-h-[1600px]`}>{title}</div>;
 export function Booking() {
   const now = useNow();
-  return now ? <Form today={startOfDay(now)} /> : <div className="beside min-h-[1600px]"><Backdrop scene="pool" /></div>;
+  return now ? <Form today={startOfDay(now)} /> : <><div className="beside contents"><Backdrop scene="home" level={45} /></div><Waiting /></>;
 }
 function Form({ today }: { today: Date }) {
   const q0 = useSearchParams(), form = useRef<HTMLFormElement>(null), [done, setDone] = useState(false), [who, setWho] = useState<Details>({ name: "", email: "" }), [bad, setBad] = useState<Record<string, string | undefined>>({});
@@ -72,13 +76,12 @@ function Form({ today }: { today: Date }) {
     if (first) form.current?.querySelector<HTMLElement>(`[data-field="${first}"]`)?.focus(); else setDone(true);
   };
   const scene = (stay.room ?? "home") as SceneId;
-  const view = <><Backdrop scene={scene} level={tide} force /><p className="pointer-events-none absolute right-[max(3.2vw,20px)] z-[2] max-w-[17em] text-right font-semibold [text-shadow:0_1px_14px_#000,0_0_4px_#000] max-[1059px]:top-[calc(58svh-4.5rem)] min-[1060px]:fixed min-[1060px]:bottom-[max(3.6vh,24px)]">{stay.arrive ? `The sea at 6 pm on ${longDate(stay.arrive)}` : room ? room.name : "Pick a day to see your tide"}</p></>;
-  const shell = "cover beside bg-night px-[max(4vw,20px)] pb-24 pt-10 max-[1059px]:mt-[58svh] min-[1060px]:pt-[calc(var(--head)+3vh)]";
+  const view = <><div className="beside contents"><Backdrop scene={scene} level={tide} force /></div><p className="pointer-events-none absolute right-[max(3.2vw,20px)] z-[2] max-w-[17em] text-right font-semibold [text-shadow:0_1px_14px_#000,0_0_4px_#000] max-[1059px]:top-[calc(58svh-4.5rem)] min-[1060px]:fixed min-[1060px]:bottom-[max(3.6vh,24px)]">{stay.arrive ? `The sea at 6 pm on ${longDate(stay.arrive)}` : room ? room.name : "Pick a day to see your tide"}</p></>;
   if (done) return <>{view}<div data-form className={shell}><Ticket stay={stay} name={who.name.trim().split(" ")[0]} /><button type="button" className="btn btn-line mt-6" onClick={() => setDone(false)}>Change something</button></div></>;
   const err = (k: string) => bad[k] && <p id={`${k}-err`} className="mt-2 font-semibold text-[#ff9d86]">{bad[k]}</p>;
   const h = "mb-5 text-[clamp(1.6rem,2.4vw,2.1rem)]";
   return (
-    <>{view}<div data-form className={shell}><h1 className="huge mb-10 max-w-[8em]">Book around the sea</h1>
+    <>{view}<div data-form className={shell}>{title}
     <form ref={form} noValidate onSubmit={send} className="mx-auto max-w-[860px]">
       <div className="grid gap-14">
         <section aria-labelledby="b1"><h2 id="b1" tabIndex={-1} data-field="dates" className={h}>When will you cross?</h2><Calendar stay={stay} onPick={pick} today={today} />{err("dates")}</section>
