@@ -25,6 +25,8 @@ void main(){vec3 q=P-C;float w=-dot(q,Z);vec2 u=vec2(F.x*dot(q,X)/w+1.,1.-F.y*do
  vec3 h=texture(T,vec2(clamp(u.x,2.*e,1.-2.*e)*.25,2./3.+clamp(u.y,2.*e,1.-2.*e)/3.)).rgb;
  // Scraps of a chimney or a tree left on the sky or the sea bed behind it.
  if(fly>.5&&!isSky(h)&&(dot(q,q)>4900.&&P.z>0.||P.z<-.35&&unpack(h)>P.z+.5))discard;
+ // The whole-island picture ends somewhere: let its sea bed slope into deep water there.
+ if(fly>1.5&&!isSky(h)){float z=unpack(h),b=min(min(u.x,1.-u.x),min(u.y,1.-u.y));h=pack(mix(-3.2,z,max(smoothstep(0.,.2,b),smoothstep(.25,.5,z))));}
  float k=mixin>=1.?1.:mixin*(1.-smoothstep(.10,.34,edge)*(1.-mixin));
  // Light adds up, so dusk is the day fading out while the lamps come on.
  vec3 c=max(mix(a,b,night),b*smoothstep(0.,.35,night));

@@ -13,4 +13,6 @@ export const scene: {
   /** The page is covering the stage, so it can rest. */
   covered: boolean;
   arrived: ViewId | null;
-} = { view: "hero", rail: null, debug: 0, pins: new Map(), covered: false, arrived: null };
+  /** Add ?full to an address to keep full detail, for taking pictures on a machine without a graphics chip. */
+  full: boolean;
+} = { view: "hero", rail: null, debug: 0, pins: new Map(), covered: false, arrived: null, full: typeof location !== "undefined" && new URLSearchParams(location.search).has("full") };

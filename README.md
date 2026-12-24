@@ -71,6 +71,6 @@ Then open [http://localhost:3000](http://localhost:3000). There are no accounts,
 | `npm run lint` and `npm run typecheck` | Checks the code |
 | `npm test` | Tests the tide and the booking sums |
 | `npm run test:e2e` | Tests the built site in a real browser |
-| `npm run posters` | Retakes the still pictures (needs the site running on port 3300) |
+| `npm run posters` and `npm run screenshots` | Retakes the still pictures (needs the site running on port 3300) |
 
 The Blender scripts are in `scripts/render`.

@@ -54,4 +54,4 @@ const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 /** 1 in daylight, 0 at night. */
 export const daylight = (m: number) => ease(335, 425, m) * (1 - ease(1120, 1215, m));
 /** Strength of the low golden light just after sunrise and before sunset. */
-export const golden = (m: number) => Math.max(ease(350, 405, m) * (1 - ease(430, 540, m)), ease(990, 1110, m) * (1 - ease(1150, 1215, m)));
+export const golden = (m: number) => Math.max(ease(350, 405, m) * (1 - ease(405, 465, m)), ease(990, 1110, m) * (1 - ease(1150, 1215, m)));

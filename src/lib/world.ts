@@ -37,12 +37,10 @@ export class World {
   private pose = poseOf("hero"); private mesh = "hero";
   private flight: { from: Pose; mesh: string; to: ViewId; k: number; secs: number } | null = null;
   private at: ViewId | null = null; private railAt = 0;
-  private time = 20; private level = 0; private quality = 1; private raf = 0; private last = 0; private slow = 0; private stuck = 0; private rest = 0; private probe = 0; private shown = ""; private count = 0;
+  private time = 20; private level = 0; private quality = scene.full ? 1 : 0.4; private raf = 0; private last = 0; private slow = 0; private stuck = 0; private rest = 0; private probe = 0; private shown = ""; private count = 0;
   private px = 0; private py = 0; private gx = 0; private gy = 0;
   private still = matchMedia("(prefers-reduced-motion: reduce)");
   private dir: string; private keep: number; private dead = false; private off = new AbortController();
-  /** Add ?full to an address to keep full detail, for taking pictures on a machine without a graphics chip. */
-  private full = new URLSearchParams(location.search).has("full");
   onReady?: () => void;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -146,26 +144,26 @@ export class World {
       this.move(dt, calm);
       // With reduced motion the picture only changes when something is asked of it.
       const key = calm ? [now.minute, this.pose.c, this.pair.a, this.pair.b, this.pair.k, this.canvas.width, this.canvas.height, scene.debug, scene.pins.size, this.views.size, this.at].join() : "";
-      if (!calm || key !== this.shown) { this.shown = key; this.draw(); if (this.probe < 3 && this.at && !this.full) this.measure(); }
+      if (!calm || key !== this.shown) { this.shown = key; this.draw(); if (this.probe < 3 && this.at && !scene.full) this.measure(); }
       // Lower the resolution on devices that cannot keep up.
       // Without a real graphics chip, drop detail at once, then draw less often so the page itself stays quick.
-      if (this.full) this.slow = 0;
+      if (scene.full) this.slow = 0;
       else if (gap - this.rest > 90) { if (++this.stuck >= 4) { this.stuck = 0; if (this.quality > 0.36) { this.quality = Math.max(0.35, this.quality * 0.6); this.resize(); } else this.rest = Math.min(600, this.rest + 200); } } else this.stuck = 0;
-      if (gap > 26 && !this.full) this.slow++;
+      if (gap > 26 && !scene.full) this.slow++;
       if (++this.count % 45 === 0) { if (this.slow > 24 && this.quality > 0.45) { this.quality *= 0.8; this.resize(); } this.slow = 0; }
     }
     if (this.rest) { this.raf = -1; setTimeout(() => { if (this.raf === -1) this.raf = requestAnimationFrame(this.frame); }, this.rest); }
     else this.raf = requestAnimationFrame(this.frame);
   };
 
-  /** Times three real frames at the start and picks a level of detail this device can manage. */
+  /** Times three small frames at the start and picks a level of detail this device can manage. */
   private measure() {
     const g = this.g, t = performance.now();
     this.shown = "";
     g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
     const ms = performance.now() - t;
     if (++this.probe < 3) return;
-    if (ms > 120) { this.quality = 0.35; this.rest = 300; } else if (ms > 45) this.quality = 0.5;
+    if (ms > 22) { this.quality = 0.35; this.rest = 500; } else this.quality = ms > 12 ? 0.6 : 1;
     this.resize();
   }
 
@@ -230,7 +228,7 @@ export class World {
     const put = (v: Loaded, id: string, k: number, fly = false) => {
       const p = poseOf(id as ViewId), b = basis(p); v.used = stampNow;
       g.uniform3fv(q.u.C, p.c); g.uniform3fv(q.u.X, b.x); g.uniform3fv(q.u.Y, b.y); g.uniform3fv(q.u.Z, b.z); g.uniform2f(q.u.F, p.f, p.f); g.uniform1f(q.u.mixin, k); g.uniform1f(q.u.size, v.size);
-      g.bindTexture(g.TEXTURE_2D, v.tex); g.uniform1f(q.u.fly, fly ? 1 : 0); g.bindVertexArray(v.vao); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, fly ? v.torn : this.index); g.drawElements(g.TRIANGLES, fly ? v.n : (GRID - 1) ** 2 * 6, g.UNSIGNED_INT, 0);
+      g.bindTexture(g.TEXTURE_2D, v.tex); g.uniform1f(q.u.fly, fly ? (id === "hero" ? 2 : 1) : 0); g.bindVertexArray(v.vao); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, fly ? v.torn : this.index); g.drawElements(g.TRIANGLES, fly ? v.n : (GRID - 1) ** 2 * 6, g.UNSIGNED_INT, 0);
     };
     // In flight the whole-island view lies underneath, so nothing is missing past the edge of a close-up.
     const base = B ? this.views.get("hero") : undefined, away = this.pair.go, under = base && base !== A ? 1 : 0;
